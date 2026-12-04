@@ -1,71 +1,89 @@
 # Technical Specification: RuTeams (Back-end API)
 
-## 1. Общие сведения и стек технологий
+## 1. General Information and Technology Stack
 
-* **Название проекта:** RuTeams
-* **Назначение:** Back-end сервис для совместной работы в командах и каналах с публикацией постов, выдачей и проверкой заданий, комментариями и файловыми вложениями.
-* **Платформа и стек:** .NET 10, ASP.NET Core Controller API, Clean Architecture.
-* **База данных и ORM:** PostgreSQL, Entity Framework Core (Code First + миграции).
-* **Аутентификация и авторизация:** JWT Bearer (Access Token), хэширование паролей.
-* **Валидация запросов**: FluentValidation.
-* **Хранилище файлов:** файлы сохраняются в отдельной директории на файловой системе хоста/сервера **вне каталога исходного кода и сборки приложения** (например, `/var/lib/ruteams/uploads`).
-
-
-## 2. Роли и разграничение прав доступа
-
-* **Глобальные роли пользователей:** `User` (пользователь) и `Admin` (администратор).
-* **Роли внутри команды:** `Member` (участник) и `Owner` (владелец команды).
-* **Правила прав:**
-* Любой авторизованный `User` может создать команду и автоматически получает роль `Owner` этой команды.
-* Глобальный `Admin` имеет полный доступ к управлению пользователями, командами, каналами и контентом системы.
-* Создавать **посты** и **комментарии** (с вложениями) в каналах могут участники команды и глобальный `Admin`.
-* Создавать **задания** в канале могут владелец команды (`Owner`) и глобальный `Admin`.
-* **Проверка заданий** (приемка с оценкой и отправка на доработку) доступна владельцу команды (`Owner`) и глобальному `Admin`.
+* **Project Name:** RuTeams
+* **Purpose:** Back-end service for team and channel collaboration with post publishing, assignment distribution and grading, comments, and file attachments.
+* **Platform and Stack:** .NET 10, ASP.NET Core Controller API, Clean Architecture.
+* **Database and ORM:** PostgreSQL, Entity Framework Core (Code First + migrations).
+* **Authentication and Authorization:** JWT Bearer (Access Token), password hashing.
+* **Request Validation:** FluentValidation.
+* **File Storage:** Files are saved in a separate directory on the host/server file system **outside the source code and application build directory** (e.g., `/var/lib/ruteams/uploads`).
 
 
-## 3. Функциональные требования
 
-### 3.1. Регистрация и вход
+## 2. Roles and Access Control
 
-* Регистрация нового пользователя и вход по учетным данным с выдачей JWT Bearer токена.
-* Управление глобальными ролями пользователей (`User` / `Admin`) для администратора.
-
-### 3.2. Команды и участники
-
-* Создание команды с генерацией уникального кода приглашения (и возможностью перевыпуска кода).
-* Просмотр команд пользователя (или всех команд для `Admin`).
-* Вступление в команду по коду приглашения (`JoinByCode`).
-* Прямое добавление и удаление участников команды владельцем команды или глобальным `Admin`.
-
-### 3.3. Каналы
-
-* Создание каналов внутри команды и просмотр списка каналов команды.
-
-### 3.4. Посты, задания и комментарии («посты под постами и заданиями»)
-
-* Создание **постов** внутри канала с поддержкой прикрепленных файлов.
-* Создание **заданий** внутри канала (заголовок, описание, опциональный дедлайн, прикрепленные файлы).
-* Создание **комментариев** (ответов/постов под постами и под заданиями) с поддержкой прикрепленных файлов.
-
-### 3.5. Работа с файлами
-
-* Загрузка файлов на сервер в директорию `Uploads/` с сохранением метаданных (оригинальное имя, имя в хранилище, MIME-тип, размер, автор).
-* Прикрепление загруженных файлов к постам, заданиям, сдачам заданий и комментариям.
-* Скачивание файлов по идентификатору через защищенный endpoint `GET /api/files/{id}` с проверкой прав доступа.
-
-### 3.6. Сдача и проверка заданий (жизненный цикл статусов)
-
-* Состояние задания хранится индивидуально для каждого участника по каждому заданию: `NotStarted` (не начато), `OnReview` (на проверке), `NeedsRevision` (на доработке), `Completed` (завершено).
-* Участник сдает задание (файлы + комментарий) → статус `OnReview`; при ошибочной отправке может отозвать сдачу обратно в `NotStarted` или `NeedsRevision`.
-* Доступна повторная сдача при `NeedsRevision` и из `Completed` (перевод в `OnReview`).
-* Владелец команды или глобальный `Admin` проверяет работу: принимает с оценкой `1–5` (и опциональным комментарием) → `Completed`, либо отправляет/возвращает на доработку с комментарием → `NeedsRevision`.
+* **Global User Roles:** `User` and `Admin`.
+* **Team Roles:** `Member` and `Owner`.
+* **Permission Rules:**
+* Any authenticated `User` can create a team and automatically receives the `Owner` role for that team.
+* A global `Admin` has full access to managing users, teams, channels, and system content.
+* Team members and a global `Admin` can create **posts** and **comments** (with attachments) in channels.
+* A team's `Owner` and a global `Admin` can create **assignments** in a channel.
+* **Assignment grading** (accepting with a grade and sending back for revision) is available to a team's `Owner` and a global `Admin`.
 
 
-## 4. Нефункциональные требования и архитектура
 
-* Соблюдение слоев **Clean Architecture**: `Domain`, `Application`, `Infrastructure`, `Api` (Controllers).
-* Поддержка миграций EF Core для развертывания схемы БД в PostgreSQL.
-* Обработка ошибок в едином формате:
-    * ожидаемые бизнес-ошибки возвращаются через паттерн Result (без лишних исключений в штатном потоке), а непредвиденные сбои и исключения перехватываются централизованно (IExceptionHandler / middleware) с корректными HTTP-статусами и без утечки внутренних деталей;
-    * входные DTO валидируются через FluentValidation.
-    
+
+
+## 3. Functional Requirements
+
+### 3.1. Registration and Sign-In
+
+* New user registration and sign-in with credentials issuing a JWT Bearer token.
+* Global user role management (`User` / `Admin`) for administrators.
+
+
+
+### 3.2. Teams and Members
+
+* Creating a team with generation of a unique invite code (and the ability to regenerate the code).
+* Viewing a user's teams (or all teams for `Admin`).
+* Joining a team using an invite code (`JoinByCode`).
+* Direct adding and removing of team members by the team owner or a global `Admin`.
+
+
+
+### 3.3. Channels
+
+* Creating channels within a team and viewing the list of channels in a team.
+
+
+
+### 3.4. Posts, Assignments, and Comments ("Posts Under Posts and Assignments")
+
+* Creating **posts** within a channel with support for attached files.
+* Creating **assignments** within a channel (title, description, optional deadline, attached files).
+* Creating **comments** (posts and under assignments) with support for attached files.
+
+
+
+### 3.5. File Management
+
+* Uploading files to the server into the `Uploads/` directory while saving metadata (original filename, storage filename, MIME type, size, author).
+* Attaching uploaded files to posts, assignments, assignment submissions, and comments.
+* Downloading files by ID via the protected `GET /api/files/{id}` endpoint with access permission checks.
+
+
+
+### 3.6. Assignment Submission and Grading (Status Lifecycle)
+
+* Assignment state is stored individually for each member per assignment: `NotStarted`, `OnReview`, `NeedsRevision`, `Completed`.
+* A member submits an assignment (files + comment) → status `OnReview`; if submitted by mistake, they can withdraw the submission back to `NotStarted` or `NeedsRevision`.
+* Resubmission is available when in `NeedsRevision` and from `Completed` (transitioning to `OnReview`).
+* The team owner or a global `Admin` reviews the work: accepts with a grade of `1–5` (and an optional comment) → `Completed`, or sends/returns it for revision with a comment → `NeedsRevision`.
+
+
+
+## 4. Non-Functional Requirements and Architecture
+
+* Adherence to **Clean Architecture** layers: `Domain`, `Application`, `Infrastructure`, `Api` (Controllers).
+    * `Domain` does not depend on any other projects;
+    * `Application` depends only on `Domain`;
+    * `Infrastructure` implements the `Application` interfaces;
+    * `Api` (Controllers) interacts only with `Application` and does not access `DbContext` directly.
+* Unified error handling format:
+    * expected business errors are returned via the Result pattern (without unnecessary exceptions in the normal flow), while unexpected failures and exceptions are caught centrally (`IExceptionHandler` / middleware) with appropriate HTTP status codes and without leaking internal details;
+    * input DTOs are validated via FluentValidation.
+* Support for EF Core migrations to deploy the database schema in PostgreSQL.
