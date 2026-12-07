@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/RuTeams.Domain/RuTeams.Domain.csproj" />
     <ProjectReference Include="../../src/RuTeams.Application/RuTeams.Application.csproj" />
+    <ProjectReference Include="../../src/RuTeams.Infrastructure/RuTeams.Infrastructure.csproj" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

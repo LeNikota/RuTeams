@@ -522,7 +522,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 - [x] Step 6: EF Core persistence and the initial migration
 - [x] Step 7: Infrastructure services and the API host
 - [x] Step 8: Docker Compose, Dockerfile and environment configuration
-- [ ] Step 9: Authentication vertical (register, login, me)
+- [x] Step 9: Authentication vertical (register, login, me)
 - [ ] Step 10: Admin user management and role rules
 - [ ] Step 11: Teams core (create, list, get, update, delete, join, invite code)
 - [ ] Step 12: Team membership and ownership transfer
