@@ -7,6 +7,7 @@ using RuTeams.Application.Services.Auth;
 using RuTeams.Application.Services.Channels;
 using RuTeams.Application.Services.Comments;
 using RuTeams.Application.Services.Posts;
+using RuTeams.Application.Services.Submissions;
 using RuTeams.Application.Services.Teams;
 using RuTeams.Application.Services.Users;
 
@@ -24,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IPostService, PostService>();
         services.AddScoped<IAssignmentService, AssignmentService>();
         services.AddScoped<ICommentService, CommentService>();
+        services.AddScoped<ISubmissionService, SubmissionService>();
         services.AddScoped<IFileService, FileService>();
         services.AddScoped<IFileAttachmentService, FileAttachmentService>();
         services.AddValidatorsFromAssemblyContaining<TeamAccessService>();
