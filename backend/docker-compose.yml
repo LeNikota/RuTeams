@@ -1,0 +1,42 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-ruteams}
+      POSTGRES_USER: ${POSTGRES_USER:-ruteams}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ruteams}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ruteams} -d ${POSTGRES_DB:-ruteams}"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Docker
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-ruteams};Username=${POSTGRES_USER:-ruteams};Password=${POSTGRES_PASSWORD:-ruteams}"
+      Jwt__Secret: ${JWT_SECRET:?JWT_SECRET is required}
+      Jwt__Issuer: RuTeams
+      Jwt__Audience: RuTeams
+      FileStorage__RootPath: /var/lib/ruteams/uploads
+      Database__ApplyMigrationsOnStartup: "true"
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL:-}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
+      Seed__AdminDisplayName: ${SEED_ADMIN_DISPLAY_NAME:-Administrator}
+    ports:
+      - "8080:8080"
+    volumes:
+      - uploads-data:/var/lib/ruteams/uploads
+
+volumes:
+  postgres-data:
+  uploads-data:
