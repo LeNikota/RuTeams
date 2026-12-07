@@ -158,6 +158,100 @@ public sealed class TeamService(
         return Result.Success(new InviteCodeResponse(team.InviteCode));
     }
 
+    public async Task<Result<PagedResult<TeamMemberDto>>> ListMembersAsync(Guid teamId, int page, int pageSize, CancellationToken ct)
+    {
+        if (!await db.Teams.AnyAsync(t => t.Id == teamId, ct))
+            return Result.Failure<PagedResult<TeamMemberDto>>(Errors.TeamNotFound());
+
+        if (!await access.IsMemberAsync(teamId, ct))
+            return Result.Failure<PagedResult<TeamMemberDto>>(Errors.NotTeamMember());
+
+        var rows = await db.TeamMembers.AsNoTracking()
+            .Where(m => m.TeamId == teamId)
+            .OrderBy(m => m.Role == TeamRole.Owner ? 0 : 1)
+            .ThenBy(m => m.JoinedAtUtc)
+            .Select(m => new MemberRow(m.UserId, m.User.DisplayName, m.User.Email, m.Role, m.JoinedAtUtc))
+            .ToPagedResultAsync(page, pageSize, ct);
+
+        return Result.Success(new PagedResult<TeamMemberDto>(
+            rows.Items.Select(r => new TeamMemberDto(r.UserId, r.DisplayName, r.Email, r.Role.ToString(), r.JoinedAtUtc.ToUniversalTime())).ToList(),
+            rows.Page,
+            rows.PageSize,
+            rows.TotalCount));
+    }
+
+    public async Task<Result<TeamMemberDto>> AddMemberAsync(Guid teamId, AddMemberRequest request, CancellationToken ct)
+    {
+        if (await ValidateOwnershipAsync(teamId, ct) is { } ownershipError)
+            return Result.Failure<TeamMemberDto>(ownershipError);
+
+        var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == request.UserId, ct);
+
+        if (user is null)
+            return Result.Failure<TeamMemberDto>(Errors.UserNotFound());
+
+        if (await db.TeamMembers.AnyAsync(m => m.TeamId == teamId && m.UserId == request.UserId, ct))
+            return Result.Failure<TeamMemberDto>(Errors.AlreadyMember());
+
+        var now = timeProvider.GetUtcNow().UtcDateTime;
+        db.TeamMembers.Add(TeamMember.Create(teamId, user.Id, TeamRole.Member, now));
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success(new TeamMemberDto(user.Id, user.DisplayName, user.Email, nameof(TeamRole.Member), now.ToUniversalTime()));
+    }
+
+    public async Task<Result> RemoveMemberAsync(Guid teamId, Guid userId, CancellationToken ct)
+    {
+        if (await ValidateOwnershipAsync(teamId, ct) is { } ownershipError)
+            return Result.Failure(ownershipError);
+
+        if (userId == currentUser.UserId)
+            return Result.Failure(Errors.CannotRemoveSelf());
+
+        var member = await db.TeamMembers.FirstOrDefaultAsync(m => m.TeamId == teamId && m.UserId == userId, ct);
+
+        if (member is null)
+            return Result.Failure(Errors.TeamMemberNotFound());
+
+        if (member.Role == TeamRole.Owner && !currentUser.IsAdmin)
+            return Result.Failure(Errors.CannotRemoveOwner());
+
+        db.TeamMembers.Remove(member);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+
+    public async Task<Result> TransferOwnershipAsync(Guid teamId, TransferOwnershipRequest request, CancellationToken ct)
+    {
+        if (await ValidateOwnershipAsync(teamId, ct) is { } ownershipError)
+            return Result.Failure(ownershipError);
+
+        var members = await db.TeamMembers.Where(m => m.TeamId == teamId).ToListAsync(ct);
+        var target = members.FirstOrDefault(m => m.UserId == request.NewOwnerUserId);
+
+        if (target is null)
+            return Result.Failure(Errors.NotTeamMember());
+
+        var current = members.FirstOrDefault(m => m.Role == TeamRole.Owner);
+
+        if (current is not null && current.UserId != target.UserId)
+            current.ChangeRole(TeamRole.Member);
+
+        target.ChangeRole(TeamRole.Owner);
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success();
+    }
+
+    private async Task<Error?> ValidateOwnershipAsync(Guid teamId, CancellationToken ct)
+    {
+        if (!await db.Teams.AnyAsync(t => t.Id == teamId, ct))
+            return Errors.TeamNotFound();
+
+        return await access.IsOwnerAsync(teamId, ct) ? null : Errors.NotTeamOwner();
+    }
+
     private async Task<TeamRow?> FindRowAsync(Guid teamId, CancellationToken ct)
     {
         var userId = currentUser.UserId;
@@ -203,4 +297,8 @@ public sealed class TeamService(
         new(row.Id, row.Name, currentUser.IsAdmin || row.MyRole == TeamRole.Owner ? row.InviteCode : null, row.MyRole?.ToString(), row.MemberCount, row.CreatedAtUtc);
 
     private sealed record TeamRow(Guid Id, string Name, string InviteCode, DateTime CreatedAtUtc, int MemberCount, TeamRole? MyRole);
+
+    private sealed record TeamMemberRow(Guid UserId, string DisplayName, string Email, TeamRole Role, DateTime JoinedAtUtc);
+
+    private sealed record MemberRow(Guid UserId, string DisplayName, string Email, TeamRole Role, DateTime JoinedAtUtc);
 }
