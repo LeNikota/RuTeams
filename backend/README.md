@@ -1,0 +1,98 @@
+# RuTeams API
+
+ASP.NET Core 10 back end for team and channel collaboration: posts, comments, assignments, submission grading and file attachments. PostgreSQL 17 + EF Core 10, JWT bearer auth, FluentValidation, Clean Architecture (`Domain`, `Application`, `Infrastructure`, `Api`).
+
+The full API contract, permission matrix and data model live in [`../docs/backend-spec.md`](../docs/backend-spec.md).
+
+## Prerequisites
+
+* .NET SDK `10.0.115` (pinned in `global.json`)
+* Docker 29+ with the Docker daemon running
+* `dotnet-ef` is pinned locally in `.config/dotnet-tools.json` — run `dotnet tool restore` once
+
+## Configuration
+
+Secrets are never committed. Locally they come from user-secrets:
+
+```bash
+dotnet user-secrets set "Jwt:Secret" "$(openssl rand -base64 48)" --project src/RuTeams.Api
+```
+
+For the Docker stack, copy the template and fill in real values:
+
+```bash
+cp .env.example .env
+```
+
+`.env` is gitignored; `.env.example` documents every variable (`POSTGRES_*`, `JWT_SECRET`, `SEED_ADMIN_*`).
+
+## Development workflow (database in Docker, API on the host)
+
+```bash
+docker compose up -d db
+
+dotnet tool restore
+dotnet user-secrets set "Jwt:Secret" "$(openssl rand -base64 48)" --project src/RuTeams.Api
+dotnet run --project src/RuTeams.Api
+```
+
+The API listens on `http://localhost:5080` (`Properties/launchSettings.json`):
+
+* `GET /health` — database ping
+* `/openapi/v1.json` — OpenAPI document with the bearer security scheme
+* `/swagger/index.html` — Swagger UI (Development only)
+
+Migrations are applied on startup when `Database:ApplyMigrationsOnStartup` is `true` (the default). Uploads are written to `backend/.uploads/` (gitignored).
+
+## Full stack in Docker
+
+```bash
+cp .env.example .env
+# set POSTGRES_PASSWORD, a 32+ character JWT_SECRET and, optionally, the admin seed values
+docker compose up --build
+```
+
+The API is served on `http://localhost:8080`. PostgreSQL data and uploads are kept in the `postgres-data` and `uploads-data` named volumes.
+
+The image restores NuGet packages **offline** from a host-generated `backend/.nuget/` folder, so the build works without reachability to `api.nuget.org` (Docker builds on some networks fail with `NU1301`). Generate or refresh that folder before building for the first time or after changing package versions:
+
+```bash
+dotnet restore src/RuTeams.Api/RuTeams.Api.csproj --packages .nuget
+docker build -f Dockerfile -t ruteams-api .
+```
+
+`.nuget/` is gitignored but intentionally **not** in `.dockerignore`, because the build stage copies it into the image's package cache.
+
+## Migrations
+
+```bash
+dotnet tool restore
+dotnet dotnet-ef migrations add <Name> --project src/RuTeams.Infrastructure --startup-project src/RuTeams.Api --output-dir Persistence/Migrations
+dotnet dotnet-ef database update --project src/RuTeams.Infrastructure --startup-project src/RuTeams.Api
+```
+
+## Tests
+
+```bash
+dotnet build RuTeams.slnx
+dotnet test --solution RuTeams.slnx
+```
+
+Integration tests require a running Docker daemon (they start a `postgres:17-alpine` Testcontainer). `--solution` is mandatory for `.slnx` on .NET 10.
+
+## API overview
+
+| Area | Routes |
+|---|---|
+| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
+| Admin users | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role` |
+| Teams | `/api/teams`, `/api/teams/{teamId}`, `/api/teams/join`, `/api/teams/{teamId}/invite-code/regenerate` |
+| Members | `/api/teams/{teamId}/members`, `/api/teams/{teamId}/transfer-ownership` |
+| Channels | `/api/teams/{teamId}/channels`, `/api/channels/{channelId}` |
+| Posts | `/api/channels/{channelId}/posts`, `/api/posts/{postId}` |
+| Assignments | `/api/channels/{channelId}/assignments`, `/api/assignments/{assignmentId}` |
+| Submissions | `/api/assignments/{assignmentId}/submissions` (+ `/me`, `/{studentId}/grade`, `/{studentId}/return`) |
+| Comments | `/api/posts/{postId}/comments`, `/api/assignments/{assignmentId}/comments`, `/api/comments/{commentId}` |
+| Files | `POST /api/files`, `GET /api/files/{fileId}`, `GET /api/files/{fileId}/metadata`, `GET /api/files/mine` |
+
+JSON is camelCase; errors are `{ "code", "message", "errors" }` with status `400/401/403/404/409/500`. List endpoints accept `?page&pageSize` and return `PagedResult<T>`.
