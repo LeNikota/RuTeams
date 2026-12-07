@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using RuTeams.Application.Common;
 using RuTeams.Application.Contracts.Files;
@@ -34,6 +35,30 @@ public sealed class SubmissionService(
         var submission = await FindAsync(assignmentId, userId, ct);
 
         return Result.Success(submission ?? await NotStartedAsync(assignmentId, userId, ct));
+    }
+
+    public async Task<Result<PagedResult<SubmissionDto>>> ListAsync(Guid assignmentId, int page, int pageSize, SubmissionStatus? status, CancellationToken ct)
+    {
+        var teamId = await access.GetAssignmentTeamIdAsync(assignmentId, ct);
+
+        if (teamId is null)
+            return Result.Failure<PagedResult<SubmissionDto>>(Errors.AssignmentNotFound());
+
+        if (!await access.IsOwnerAsync(teamId.Value, ct))
+            return Result.Failure<PagedResult<SubmissionDto>>(Errors.NotTeamOwner());
+
+        var rows = await db.AssignmentSubmissions.AsNoTracking()
+            .Where(s => s.AssignmentId == assignmentId && (status == null || s.Status == status))
+            .OrderByDescending(s => s.UpdatedAtUtc)
+            .ThenByDescending(s => s.Id)
+            .Select(SubmissionRow.Projection)
+            .ToPagedResultAsync(page, pageSize, ct);
+
+        return Result.Success(new PagedResult<SubmissionDto>(
+            rows.Items.Select(ToDto).ToList(),
+            rows.Page,
+            rows.PageSize,
+            rows.TotalCount));
     }
 
     public async Task<Result<SubmissionDto>> SubmitAsync(Guid assignmentId, SubmitAssignmentRequest request, CancellationToken ct)
@@ -122,6 +147,59 @@ public sealed class SubmissionService(
         return Result.Success((await FindAsync(assignmentId, userId, ct))!);
     }
 
+    public async Task<Result<SubmissionDto>> GradeAsync(Guid assignmentId, Guid studentId, GradeSubmissionRequest request, CancellationToken ct)
+    {
+        var review = await ResolveReviewAsync(assignmentId, studentId, ct);
+
+        if (review.IsFailure)
+            return Result.Failure<SubmissionDto>(review.Error!);
+
+        var submission = review.Value;
+
+        if (submission.StudentId == currentUser.UserId && !currentUser.IsAdmin)
+            return Result.Failure<SubmissionDto>(Errors.CannotGradeOwnSubmission());
+
+        if (!submission.TryGrade(request.Grade, request.Comment, timeProvider.GetUtcNow().UtcDateTime))
+            return Result.Failure<SubmissionDto>(Errors.InvalidStatusTransition());
+
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success((await FindAsync(assignmentId, studentId, ct))!);
+    }
+
+    public async Task<Result<SubmissionDto>> ReturnForRevisionAsync(Guid assignmentId, Guid studentId, ReturnForRevisionRequest request, CancellationToken ct)
+    {
+        var review = await ResolveReviewAsync(assignmentId, studentId, ct);
+
+        if (review.IsFailure)
+            return Result.Failure<SubmissionDto>(review.Error!);
+
+        if (!review.Value.TryReturnForRevision(request.Comment, timeProvider.GetUtcNow().UtcDateTime))
+            return Result.Failure<SubmissionDto>(Errors.InvalidStatusTransition());
+
+        await unitOfWork.SaveChangesAsync(ct);
+
+        return Result.Success((await FindAsync(assignmentId, studentId, ct))!);
+    }
+
+    private async Task<Result<AssignmentSubmission>> ResolveReviewAsync(Guid assignmentId, Guid studentId, CancellationToken ct)
+    {
+        var teamId = await access.GetAssignmentTeamIdAsync(assignmentId, ct);
+
+        if (teamId is null)
+            return Result.Failure<AssignmentSubmission>(Errors.AssignmentNotFound());
+
+        if (!await access.IsOwnerAsync(teamId.Value, ct))
+            return Result.Failure<AssignmentSubmission>(Errors.NotTeamOwner());
+
+        var submission = await db.AssignmentSubmissions
+            .FirstOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId, ct);
+
+        return submission is null
+            ? Result.Failure<AssignmentSubmission>(Errors.SubmissionNotFound())
+            : Result.Success(submission);
+    }
+
     private async Task<SubmissionDto> NotStartedAsync(Guid assignmentId, Guid userId, CancellationToken ct)
     {
         var student = await db.Users.AsNoTracking()
@@ -147,21 +225,7 @@ public sealed class SubmissionService(
     {
         var row = await db.AssignmentSubmissions.AsNoTracking()
             .Where(s => s.AssignmentId == assignmentId && s.StudentId == studentId)
-            .Select(s => new SubmissionRow(
-                s.AssignmentId,
-                new UserSummaryDto(s.Student.Id, s.Student.DisplayName, s.Student.Email),
-                s.Status,
-                s.StatusBeforeReview,
-                s.Comment,
-                s.Files
-                    .OrderBy(f => f.CreatedAtUtc)
-                    .Select(f => new FileDto(f.Id, f.OriginalName, f.ContentType, f.SizeBytes, f.UploadedByUserId, true, f.CreatedAtUtc))
-                    .ToList(),
-                s.SubmittedAtUtc,
-                s.Grade,
-                s.ReviewComment,
-                s.ReviewedAtUtc,
-                s.Assignment.DeadlineUtc))
+            .Select(SubmissionRow.Projection)
             .FirstOrDefaultAsync(ct);
 
         return row is null ? null : ToDto(row);
@@ -192,5 +256,22 @@ public sealed class SubmissionService(
         int? Grade,
         string? ReviewComment,
         DateTime? ReviewedAtUtc,
-        DateTime? DeadlineUtc);
+        DateTime? DeadlineUtc)
+    {
+        public static readonly Expression<Func<AssignmentSubmission, SubmissionRow>> Projection = s => new SubmissionRow(
+            s.AssignmentId,
+            new UserSummaryDto(s.Student.Id, s.Student.DisplayName, s.Student.Email),
+            s.Status,
+            s.StatusBeforeReview,
+            s.Comment,
+            s.Files
+                .OrderBy(f => f.CreatedAtUtc)
+                .Select(f => new FileDto(f.Id, f.OriginalName, f.ContentType, f.SizeBytes, f.UploadedByUserId, true, f.CreatedAtUtc))
+                .ToList(),
+            s.SubmittedAtUtc,
+            s.Grade,
+            s.ReviewComment,
+            s.ReviewedAtUtc,
+            s.Assignment.DeadlineUtc);
+    }
 }

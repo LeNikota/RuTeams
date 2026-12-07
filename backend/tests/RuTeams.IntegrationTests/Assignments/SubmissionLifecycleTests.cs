@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RuTeams.Api.Infrastructure;
+using RuTeams.Application.Common;
 using RuTeams.Application.Contracts.Assignments;
 using RuTeams.Application.Contracts.Auth;
 using RuTeams.Application.Contracts.Channels;
@@ -275,6 +276,312 @@ public sealed class SubmissionLifecycleTests(ApiFactory factory) : IntegrationTe
 
         response.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await ReadErrorAsync(response)).Code.ShouldBe("FileNotOwned");
+    }
+
+    [Fact]
+    public async Task Owner_grades_a_submission_and_it_becomes_completed()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("GradeHappy");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var member = await RegisterAsync();
+        var memberClient = await JoinAsync(team, member);
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+
+        var response = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/grade",
+            new GradeSubmissionRequest(5, "excellent"),
+            Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var submission = await response.Content.ReadFromJsonAsync<SubmissionDto>(Ct);
+        submission!.Status.ShouldBe("Completed");
+        submission.Grade.ShouldBe(5);
+        submission.ReviewComment.ShouldBe("excellent");
+        submission.StatusBeforeReview.ShouldBeNull();
+        submission.ReviewedAtUtc.ShouldNotBeNull();
+
+        var mine = await memberClient.GetFromJsonAsync<SubmissionDto>($"/api/assignments/{assignment.Id}/submissions/me", Ct);
+        mine!.Status.ShouldBe("Completed");
+        mine.Grade.ShouldBe(5);
+    }
+
+    [Fact]
+    public async Task Grading_keeps_the_previous_review_comment_when_none_is_supplied()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("GradeKeepComment");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var member = await RegisterAsync();
+        var memberClient = await JoinAsync(team, member);
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+        await ReturnAsync(assignment.Id, member.User.Id, "needs work");
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("second", []),
+            Ct);
+
+        var response = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/grade",
+            new GradeSubmissionRequest(3, null),
+            Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var submission = await response.Content.ReadFromJsonAsync<SubmissionDto>(Ct);
+        submission!.Status.ShouldBe("Completed");
+        submission.Grade.ShouldBe(3);
+        submission.ReviewComment.ShouldBe("needs work");
+    }
+
+    [Fact]
+    public async Task Member_cannot_grade_or_list_submissions()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("GradeDenied");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var member = await RegisterAsync();
+        var memberClient = await JoinAsync(team, member);
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+
+        var grade = await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/grade",
+            new GradeSubmissionRequest(4, null),
+            Ct);
+        grade.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await ReadErrorAsync(grade)).Code.ShouldBe("NotTeamOwner");
+
+        var ret = await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/return",
+            new ReturnForRevisionRequest("again"),
+            Ct);
+        ret.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        var list = await memberClient.GetAsync($"/api/assignments/{assignment.Id}/submissions", Ct);
+        list.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Grade_out_of_range_is_rejected_by_validation()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("GradeRange");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var member = await RegisterAsync();
+        var memberClient = await JoinAsync(team, member);
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+
+        var response = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/grade",
+            new GradeSubmissionRequest(6, null),
+            Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var error = await ReadErrorAsync(response);
+        error.Code.ShouldBe("Validation");
+        error.Errors!.ShouldContainKey("grade");
+    }
+
+    [Fact]
+    public async Task Owner_cannot_grade_own_submission_but_admin_can()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("GradeSelf");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("own", []),
+            Ct);
+
+        var own = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{owner.User.Id}/grade",
+            new GradeSubmissionRequest(4, null),
+            Ct);
+        own.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await ReadErrorAsync(own)).Code.ShouldBe("CannotGradeOwnSubmission");
+
+        await TestData.PromoteToAdminAsync(Factory, owner.User.Id, Ct);
+        var admin = await TestData.LoginAsync(Client, owner.User.Email, TestData.Password, Ct);
+        AuthenticateAs(admin);
+
+        var byAdmin = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{owner.User.Id}/grade",
+            new GradeSubmissionRequest(4, null),
+            Ct);
+
+        byAdmin.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await byAdmin.Content.ReadFromJsonAsync<SubmissionDto>(Ct))!.Grade.ShouldBe(4);
+    }
+
+    [Fact]
+    public async Task Grading_a_missing_submission_is_not_found()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("GradeMissing");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        await JoinAsync(team, await RegisterAsync());
+
+        var response = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{Guid.NewGuid()}/grade",
+            new GradeSubmissionRequest(4, null),
+            Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ReadErrorAsync(response)).Code.ShouldBe("SubmissionNotFound");
+    }
+
+    [Fact]
+    public async Task Returning_for_revision_requires_a_comment_and_notifies_the_student()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("ReturnRevision");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var member = await RegisterAsync();
+        var memberClient = await JoinAsync(team, member);
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+
+        var empty = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/return",
+            new ReturnForRevisionRequest(""),
+            Ct);
+        empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await ReadErrorAsync(empty)).Errors!.ShouldContainKey("comment");
+
+        var response = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/return",
+            new ReturnForRevisionRequest("please redo"),
+            Ct);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var submission = await response.Content.ReadFromJsonAsync<SubmissionDto>(Ct);
+        submission!.Status.ShouldBe("NeedsRevision");
+        submission.ReviewComment.ShouldBe("please redo");
+        submission.Grade.ShouldBeNull();
+
+        var mine = await memberClient.GetFromJsonAsync<SubmissionDto>($"/api/assignments/{assignment.Id}/submissions/me", Ct);
+        mine!.Status.ShouldBe("NeedsRevision");
+        mine.ReviewComment.ShouldBe("please redo");
+    }
+
+    [Fact]
+    public async Task Owner_lists_submissions_newest_first_and_filters_by_status()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("ListSubmissions");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var first = await RegisterAsync();
+        var second = await RegisterAsync();
+        var firstClient = await JoinAsync(team, first);
+        var secondClient = await JoinAsync(team, second);
+        await firstClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+        await secondClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("second", []),
+            Ct);
+        await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{first.User.Id}/grade",
+            new GradeSubmissionRequest(5, "great"),
+            Ct);
+
+        var all = await Client.GetFromJsonAsync<PagedResult<SubmissionDto>>(
+            $"/api/assignments/{assignment.Id}/submissions",
+            Ct);
+        all!.TotalCount.ShouldBe(2);
+        all.Items.Select(s => s.Student.Id).ShouldBe([second.User.Id, first.User.Id]);
+        all.Items[1].Status.ShouldBe("Completed");
+
+        var completed = await Client.GetFromJsonAsync<PagedResult<SubmissionDto>>(
+            $"/api/assignments/{assignment.Id}/submissions?status=Completed",
+            Ct);
+        completed!.TotalCount.ShouldBe(1);
+        completed.Items.ShouldHaveSingleItem().Student.Id.ShouldBe(first.User.Id);
+
+        var onReview = await Client.GetFromJsonAsync<PagedResult<SubmissionDto>>(
+            $"/api/assignments/{assignment.Id}/submissions?status=OnReview",
+            Ct);
+        onReview!.Items.ShouldHaveSingleItem().Student.Id.ShouldBe(second.User.Id);
+
+        var paged = await Client.GetFromJsonAsync<PagedResult<SubmissionDto>>(
+            $"/api/assignments/{assignment.Id}/submissions?page=2&pageSize=1",
+            Ct);
+        paged!.Items.ShouldHaveSingleItem().Student.Id.ShouldBe(first.User.Id);
+
+        var resubmitted = await firstClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("again", []),
+            Ct);
+        resubmitted.EnsureSuccessStatusCode();
+
+        var nowOnReview = await Client.GetFromJsonAsync<PagedResult<SubmissionDto>>(
+            $"/api/assignments/{assignment.Id}/submissions?status=OnReview",
+            Ct);
+        nowOnReview!.Items.Select(s => s.Student.Id).ShouldBe([first.User.Id, second.User.Id]);
+    }
+
+    [Fact]
+    public async Task Reviewing_a_submission_that_is_not_on_review_conflicts()
+    {
+        await ResetAsync();
+        var owner = await RegisterAsync();
+        AuthenticateAs(owner);
+        var (team, channel) = await SetupAsync("ReviewConflict");
+        var assignment = await CreateAssignmentAsync(channel.Id, "Essay");
+        var member = await RegisterAsync();
+        var memberClient = await JoinAsync(team, member);
+        await memberClient.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions",
+            new SubmitAssignmentRequest("first", []),
+            Ct);
+        await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/grade",
+            new GradeSubmissionRequest(4, null),
+            Ct);
+
+        var grade = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/grade",
+            new GradeSubmissionRequest(3, null),
+            Ct);
+        grade.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await ReadErrorAsync(grade)).Code.ShouldBe("InvalidStatusTransition");
+
+        var ret = await Client.PostAsJsonAsync(
+            $"/api/assignments/{assignment.Id}/submissions/{member.User.Id}/return",
+            new ReturnForRevisionRequest("redo"),
+            Ct);
+        ret.StatusCode.ShouldBe(HttpStatusCode.Conflict);
     }
 
     private Task GradeAsync(Guid assignmentId, Guid studentId, int grade, string comment) =>
