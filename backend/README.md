@@ -42,7 +42,7 @@ The API listens on `http://localhost:5080` (`Properties/launchSettings.json`):
 * `/openapi/v1.json` — OpenAPI document with the bearer security scheme
 * `/swagger/index.html` — Swagger UI (Development only)
 
-Migrations are applied on startup when `Database:ApplyMigrationsOnStartup` is `true` (the default). Uploads are written to `backend/.uploads/` (gitignored).
+Migrations are applied on startup when `Database:ApplyMigrationsOnStartup` is `true` (the default). Uploads are written to `backend/.uploads/` (gitignored). Optional admin seeding reads `Seed:AdminEmail`, `Seed:AdminPassword` and `Seed:AdminDisplayName`; the Admin is created only when no Admin exists.
 
 ## Full stack in Docker
 
@@ -70,6 +70,10 @@ dotnet tool restore
 dotnet dotnet-ef migrations add <Name> --project src/RuTeams.Infrastructure --startup-project src/RuTeams.Api --output-dir Persistence/Migrations
 dotnet dotnet-ef database update --project src/RuTeams.Infrastructure --startup-project src/RuTeams.Api
 ```
+
+## Background maintenance
+
+Unattached uploads older than `FileStorage:OrphanRetentionHours` (default 24) are deleted every `FileStorage:CleanupIntervalMinutes` (default 60, minimum 1) by a hosted `OrphanFileCleanupService`. The sweep removes both the database row and the file on disk; per-file failures are logged and do not stop the host.
 
 ## Tests
 

@@ -1,10 +1,17 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using RuTeams.Api.Infrastructure;
+using RuTeams.Application.Abstractions;
 using RuTeams.Application.Common;
 using RuTeams.Application.Contracts.Auth;
 using RuTeams.Application.Contracts.Files;
+using RuTeams.Domain.Entities;
+using RuTeams.Infrastructure.Files;
+using RuTeams.Infrastructure.Persistence;
 using RuTeams.IntegrationTests.Infrastructure;
 using Shouldly;
 
@@ -196,6 +203,87 @@ public sealed class FilesEndpointsTests(ApiFactory factory) : IntegrationTestBas
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         (await response.Content.ReadFromJsonAsync<FileDto>(Ct))!.ContentType.ShouldBe("application/octet-stream");
+    }
+
+    [Fact]
+    public async Task Orphan_cleanup_removes_only_files_past_retention()
+    {
+        await ResetAsync();
+        var auth = await RegisterAsync();
+
+        var stale = CreateOrphan(auth.User.Id, "stale.txt", DateTime.UtcNow.AddHours(-48));
+        var recent = CreateOrphan(auth.User.Id, "recent.txt", DateTime.UtcNow.AddHours(-1));
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.StoredFiles.AddRange(stale, recent);
+            await db.SaveChangesAsync(Ct);
+        }
+
+        var cleanup = Factory.Services.GetServices<IHostedService>().OfType<OrphanFileCleanupService>().Single();
+        (await cleanup.RunOnceAsync(Ct)).ShouldBe(1);
+
+        await using (var scope = Factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var ids = db.StoredFiles.Select(f => f.Id).ToList();
+            ids.ShouldNotContain(stale.Id);
+            ids.ShouldContain(recent.Id);
+        }
+
+        File.Exists(Path.Combine(Factory.UploadRoot, stale.RelativePath)).ShouldBeFalse();
+        File.Exists(Path.Combine(Factory.UploadRoot, recent.RelativePath)).ShouldBeTrue();
+    }
+
+    private StoredFile CreateOrphan(Guid uploaderId, string fileName, DateTime createdAtUtc)
+    {
+        var relativePath = Path.Combine("2026", "01", fileName);
+        var fullPath = Path.Combine(Factory.UploadRoot, relativePath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, "orphan");
+
+        return StoredFile.Create(fileName, fileName, relativePath, "text/plain", 6, uploaderId, createdAtUtc);
+    }
+
+    [Fact]
+    public async Task Orphan_cleanup_removes_only_expired_unattached_files()
+    {
+        await ResetAsync();
+        var auth = await RegisterAsync();
+        var utcNow = DateTime.UtcNow;
+
+        var stale = await CreateOrphanAsync(auth.User.Id, "stale.txt", utcNow.AddHours(-48));
+        var fresh = await CreateOrphanAsync(auth.User.Id, "fresh.txt", utcNow.AddMinutes(-5));
+
+        var cleanup = Factory.Services.GetServices<IHostedService>().OfType<OrphanFileCleanupService>().Single();
+        var removed = await cleanup.RunOnceAsync(Ct);
+
+        removed.ShouldBe(1);
+        File.Exists(Path.Combine(Factory.UploadRoot, stale.RelativePath)).ShouldBeFalse();
+        File.Exists(Path.Combine(Factory.UploadRoot, fresh.RelativePath)).ShouldBeTrue();
+
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        (await db.StoredFiles.AnyAsync(f => f.Id == stale.Id, Ct)).ShouldBeFalse();
+        (await db.StoredFiles.AnyAsync(f => f.Id == fresh.Id, Ct)).ShouldBeTrue();
+    }
+
+    private async Task<StoredFile> CreateOrphanAsync(Guid uploaderId, string fileName, DateTime createdAtUtc)
+    {
+        await using var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var storage = scope.ServiceProvider.GetRequiredService<IFileStorage>();
+
+        var storageName = $"{Guid.NewGuid():N}{Path.GetExtension(fileName)}";
+        var relativePath = $"{createdAtUtc:yyyy}/{createdAtUtc:MM}/{storageName}";
+        await storage.SaveAsync(new MemoryStream([1, 2, 3]), relativePath, Ct);
+
+        var file = StoredFile.Create(fileName, storageName, relativePath, "text/plain", 3, uploaderId, createdAtUtc);
+        db.StoredFiles.Add(file);
+        await db.SaveChangesAsync(Ct);
+
+        return file;
     }
 
     private async Task<HttpResponseMessage> UploadAsync(string fileName, string contentType, byte[] content, HttpClient? client = null)
