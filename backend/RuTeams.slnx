@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/RuTeams.Api/RuTeams.Api.csproj" />
+    <Project Path="src/RuTeams.Application/RuTeams.Application.csproj" />
+    <Project Path="src/RuTeams.Domain/RuTeams.Domain.csproj" />
+    <Project Path="src/RuTeams.Infrastructure/RuTeams.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/RuTeams.IntegrationTests/RuTeams.IntegrationTests.csproj" />
+    <Project Path="tests/RuTeams.UnitTests/RuTeams.UnitTests.csproj" />
+  </Folder>
+</Solution>
