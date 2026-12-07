@@ -528,7 +528,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 - [x] Step 12: Team membership and ownership transfer
 - [x] Step 13: Channels
 - [x] Step 14: Files upload, metadata, download and my-files
-- [ ] Step 15: Posts with attachments
+- [x] Step 15: Posts with attachments
 - [ ] Step 16: Assignments CRUD
 - [ ] Step 17: Comments on posts and assignments
 - [ ] Step 18: Submission lifecycle — submit, resubmit, withdraw, my submission
