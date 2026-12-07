@@ -525,7 +525,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 - [x] Step 9: Authentication vertical (register, login, me)
 - [x] Step 10: Admin user management and role rules
 - [x] Step 11: Teams core (create, list, get, update, delete, join, invite code)
-- [ ] Step 12: Team membership and ownership transfer
+- [x] Step 12: Team membership and ownership transfer
 - [ ] Step 13: Channels
 - [ ] Step 14: Files upload, metadata, download and my-files
 - [ ] Step 15: Posts with attachments

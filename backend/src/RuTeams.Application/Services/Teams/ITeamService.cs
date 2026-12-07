@@ -12,4 +12,8 @@ public interface ITeamService
     Task<Result> DeleteAsync(Guid teamId, CancellationToken ct);
     Task<Result<TeamDto>> JoinByCodeAsync(JoinTeamRequest request, CancellationToken ct);
     Task<Result<InviteCodeResponse>> RegenerateInviteCodeAsync(Guid teamId, CancellationToken ct);
+    Task<Result<PagedResult<TeamMemberDto>>> ListMembersAsync(Guid teamId, int page, int pageSize, CancellationToken ct);
+    Task<Result<TeamMemberDto>> AddMemberAsync(Guid teamId, AddMemberRequest request, CancellationToken ct);
+    Task<Result> RemoveMemberAsync(Guid teamId, Guid userId, CancellationToken ct);
+    Task<Result> TransferOwnershipAsync(Guid teamId, TransferOwnershipRequest request, CancellationToken ct);
 }
