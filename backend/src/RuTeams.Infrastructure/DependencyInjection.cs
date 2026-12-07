@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddSingleton<IFileStorage, LocalFileStorage>();
         services.AddSingleton<IInviteCodeGenerator, InviteCodeGenerator>();
         services.AddSingleton(TimeProvider.System);
+        services.AddHostedService<OrphanFileCleanupService>();
 
         return services;
     }

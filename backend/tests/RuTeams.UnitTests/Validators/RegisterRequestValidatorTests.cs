@@ -48,4 +48,41 @@ public sealed class RegisterRequestValidatorTests
         result.IsValid.ShouldBeFalse();
         result.Errors.ShouldContain(e => e.PropertyName == "DisplayName");
     }
+
+    [Fact]
+    public void Rejects_display_name_longer_than_50_characters()
+    {
+        var result = _validator.Validate(new RegisterRequest("user@example.com", new string('a', 51), "Password1"));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "DisplayName");
+    }
+
+    [Fact]
+    public void Rejects_password_longer_than_128_characters()
+    {
+        var result = _validator.Validate(new RegisterRequest("user@example.com", "User", $"a1{new string('x', 128)}"));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Password");
+    }
+
+    [Fact]
+    public void Rejects_email_longer_than_256_characters()
+    {
+        var email = $"{new string('a', 250)}@example.com";
+
+        var result = _validator.Validate(new RegisterRequest(email, "User", "Password1"));
+
+        result.IsValid.ShouldBeFalse();
+        result.Errors.ShouldContain(e => e.PropertyName == "Email");
+    }
+
+    [Fact]
+    public void Accepts_boundary_lengths()
+    {
+        var request = new RegisterRequest($"{new string('a', 240)}@example.com", new string('b', 50), "Password1");
+
+        _validator.Validate(request).IsValid.ShouldBeTrue();
+    }
 }

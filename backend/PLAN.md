@@ -533,7 +533,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 - [x] Step 17: Comments on posts and assignments
 - [x] Step 18: Submission lifecycle — submit, resubmit, withdraw, my submission
 - [x] Step 19: Review — grading, returning for revision, submissions listing
-- [ ] Step 20: Orphan file cleanup, full test sweep and project README
+- [x] Step 20: Orphan file cleanup, full test sweep and project README
 
 ## Step 1: Scaffold the solution, build configuration and Docker tooling
 
