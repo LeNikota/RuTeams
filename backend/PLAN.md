@@ -24,7 +24,7 @@ Conventions for every file: file-scoped namespaces, `Nullable` enabled, modern C
 }
 ```
 
-* xUnit v3 projects are **`OutputType=Exe`** and must **not** reference `Microsoft.NET.Test.Sdk` or `xunit.runner.visualstudio` — on .NET 10 that combination fails with `Testing with VSTest target is no longer supported by Microsoft.Testing.Platform`. `dotnet test backend/RuTeams.slnx` works with this setup.
+* xUnit v3 projects are **`OutputType=Exe`** and must **not** reference `Microsoft.NET.Test.Sdk` or `xunit.runner.visualstudio` — on .NET 10 that combination fails with `Testing with VSTest target is no longer supported by Microsoft.Testing.Platform`. `dotnet test --solution backend/RuTeams.slnx` works with this setup (`--solution` is mandatory for `.slnx`; passing the path positionally errors with `Specifying a solution for 'dotnet test' should be via '--solution'`).
 * Local `dotnet-ef` tool `10.0.15` via `backend/.config/dotnet-tools.json` (`dotnet tool restore`, then `dotnet dotnet-ef …`).
 * Solution file is `backend/RuTeams.slnx` (SDK 10 default for `dotnet new sln`).
 * Docker 29.9.3 available; image `postgres:17-alpine`.
@@ -512,6 +512,29 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 
 # Steps
 
+## Step checklist
+
+- [x] Step 1: Scaffold the solution, build configuration and Docker tooling
+- [x] Step 2: Domain model
+- [ ] Step 3: Application core — Result, paging, abstractions, access service, DI
+- [ ] Step 4: Application contracts (DTOs and requests)
+- [ ] Step 5: FluentValidation validators
+- [ ] Step 6: EF Core persistence and the initial migration
+- [ ] Step 7: Infrastructure services and the API host
+- [ ] Step 8: Docker Compose, Dockerfile and environment configuration
+- [ ] Step 9: Authentication vertical (register, login, me)
+- [ ] Step 10: Admin user management and role rules
+- [ ] Step 11: Teams core (create, list, get, update, delete, join, invite code)
+- [ ] Step 12: Team membership and ownership transfer
+- [ ] Step 13: Channels
+- [ ] Step 14: Files upload, metadata, download and my-files
+- [ ] Step 15: Posts with attachments
+- [ ] Step 16: Assignments CRUD
+- [ ] Step 17: Comments on posts and assignments
+- [ ] Step 18: Submission lifecycle — submit, resubmit, withdraw, my submission
+- [ ] Step 19: Review — grading, returning for revision, submissions listing
+- [ ] Step 20: Orphan file cleanup, full test sweep and project README
+
 ## Step 1: Scaffold the solution, build configuration and Docker tooling
 
 **Recommended: claude-haiku-5-5 + effort medium**
@@ -545,7 +568,7 @@ Details:
 * `.editorconfig`: `charset = utf-8`, `indent_style = space`, `indent_size = 4`, `end_of_line = lf`, `insert_final_newline = true`.
 * After this step `Microsoft.EntityFrameworkCore.Design` is referenced only by Infrastructure with `PrivateAssets=all`; `Microsoft.Extensions.Identity.Core` by Infrastructure; `System.IdentityModel.Tokens.Jwt` by Infrastructure.
 
-Definition of done: `dotnet build backend/RuTeams.slnx` succeeds with 0 errors; `dotnet test backend/RuTeams.slnx` runs zero tests successfully.
+Definition of done: `dotnet build backend/RuTeams.slnx` succeeds with 0 errors; `dotnet test --solution RuTeams.slnx` (from `backend/`) reports `Zero tests ran` — exit code 8 is expected until the first tests land in Step 9.
 Commit: `chore(build): scaffold clean architecture solution`
 
 ---
@@ -723,7 +746,7 @@ TRUNCATE TABLE "AssignmentSubmissions", "StoredFiles", "Comments", "Assignments"
 ```
   and exposes `protected HttpClient Client`, `protected ApiFactory Factory`, `protected Task<AuthResponse> RegisterAsync(string? email = null)` using a unique email `user-{Guid.NewGuid():N}@example.com`, password `Password1`, display name `User`. `SmokeTests` asserts `GET /health` returns 200.
 
-Definition of done: `dotnet build` passes; `dotnet test backend/RuTeams.slnx` runs `SmokeTests` green (Docker daemon required); running the API locally serves `/health`, `/openapi/v1.json` (200, contains `securitySchemes.Bearer`) and `/swagger/index.html`.
+Definition of done: `dotnet build` passes; `dotnet test --solution RuTeams.slnx` runs `SmokeTests` green (Docker daemon required); running the API locally serves `/health`, `/openapi/v1.json` (200, contains `securitySchemes.Bearer`) and `/swagger/index.html`.
 Commit: `feat(api): add host, JWT auth, error handling, validation filter and OpenAPI`
 
 ---
@@ -777,7 +800,7 @@ Tests:
 * Unit: invite code length 8 and alphabet-only, 1000 generated codes distinct enough (assert all match `^[A-HJ-NP-Z2-9]{8}$`); paging normalization clamps; `FileRules` blocks `.exe` case-insensitively and allows `.pdf`; register validator rejects short/no-digit passwords and accepts a valid one.
 * Integration (`AuthEndpointsTests`): register returns 201 with token and `role == "User"`; duplicate email (different casing) → 409 `EmailAlreadyRegistered`; weak password → 400 with `errors.password`; login with wrong password → 401; `/api/auth/me` without token → 401; with token → 200 same email; protected-route token works against `/api/auth/me`.
 
-Definition of done: build passes; `dotnet test backend/RuTeams.slnx` green (unit + integration).
+Definition of done: build passes; `dotnet test --solution RuTeams.slnx` green (unit + integration).
 Commit: `feat(auth): implement registration, login and current user endpoint`
 
 ---
@@ -1092,7 +1115,7 @@ Files: `Infrastructure/Files/OrphanFileCleanupService.cs`, `Infrastructure/Depen
 Rules:
 * `OrphanFileCleanupService : BackgroundService` with `IServiceScopeFactory`, `IFileStorage`, `IOptions<FileStorageOptions>`, `ILogger`; on every tick (`CleanupIntervalMinutes`, minimum 1) create a scope, compute `cutoff = TimeProvider.GetUtcNow().UtcDateTime.AddHours(-options.OrphanRetentionHours)`, load `StoredFiles` with all owner FKs null and `CreatedAtUtc < cutoff` (take 500), delete disk files through `IFileStorage.DeleteAsync` (catch per-file exceptions and log), remove rows, `SaveChangesAsync`; the whole tick is wrapped in try/catch logging failures so the host never crashes.
 * Ensure graceful shutdown honors `stoppingToken`.
-* Final sweep: `dotnet build backend/RuTeams.slnx`, `dotnet test backend/RuTeams.slnx`, `docker compose -f backend/docker-compose.yml up -d db`, `dotnet dotnet-ef database update --project src/RuTeams.Infrastructure --startup-project src/RuTeams.Api`, then run the API and manually verify: register → create team → join from a second account → create channel → upload file → create post → create assignment → submit → grade, plus `/openapi/v1.json` and `/swagger/index.html`.
+* Final sweep: `dotnet build backend/RuTeams.slnx`, `dotnet test --solution RuTeams.slnx`, `docker compose -f backend/docker-compose.yml up -d db`, `dotnet dotnet-ef database update --project src/RuTeams.Infrastructure --startup-project src/RuTeams.Api`, then run the API and manually verify: register → create team → join from a second account → create channel → upload file → create post → create assignment → submit → grade, plus `/openapi/v1.json` and `/swagger/index.html`.
 * Verify `git status` contains no `bin/`, `obj/`, `.uploads/`, `.env`, or user secrets.
 
 Definition of done: full build and test suite green; every step in this plan checked; manual smoke flow verified.

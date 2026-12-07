@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../RuTeams.Domain/RuTeams.Domain.csproj" />
+  </ItemGroup>
+</Project>

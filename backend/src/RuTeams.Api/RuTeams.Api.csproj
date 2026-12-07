@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <UserSecretsId>ruteams-api</UserSecretsId>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RuTeams.Infrastructure/RuTeams.Infrastructure.csproj" />
+    <ProjectReference Include="../RuTeams.Application/RuTeams.Application.csproj" />
+  </ItemGroup>
+</Project>
