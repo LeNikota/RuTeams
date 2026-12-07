@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using RuTeams.Application.Files;
 using RuTeams.Application.Security;
+using RuTeams.Application.Services.Assignments;
 using RuTeams.Application.Services.Auth;
 using RuTeams.Application.Services.Channels;
 using RuTeams.Application.Services.Posts;
@@ -20,6 +21,7 @@ public static class DependencyInjection
         services.AddScoped<ITeamService, TeamService>();
         services.AddScoped<IChannelService, ChannelService>();
         services.AddScoped<IPostService, PostService>();
+        services.AddScoped<IAssignmentService, AssignmentService>();
         services.AddScoped<IFileService, FileService>();
         services.AddScoped<IFileAttachmentService, FileAttachmentService>();
         services.AddValidatorsFromAssemblyContaining<TeamAccessService>();

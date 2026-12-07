@@ -529,7 +529,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 - [x] Step 13: Channels
 - [x] Step 14: Files upload, metadata, download and my-files
 - [x] Step 15: Posts with attachments
-- [ ] Step 16: Assignments CRUD
+- [x] Step 16: Assignments CRUD
 - [ ] Step 17: Comments on posts and assignments
 - [ ] Step 18: Submission lifecycle — submit, resubmit, withdraw, my submission
 - [ ] Step 19: Review — grading, returning for revision, submissions listing
