@@ -519,7 +519,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 - [x] Step 3: Application core — Result, paging, abstractions, access service, DI
 - [x] Step 4: Application contracts (DTOs and requests)
 - [x] Step 5: FluentValidation validators
-- [ ] Step 6: EF Core persistence and the initial migration
+- [x] Step 6: EF Core persistence and the initial migration
 - [ ] Step 7: Infrastructure services and the API host
 - [ ] Step 8: Docker Compose, Dockerfile and environment configuration
 - [ ] Step 9: Authentication vertical (register, login, me)
