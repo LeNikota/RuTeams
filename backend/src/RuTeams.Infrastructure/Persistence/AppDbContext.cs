@@ -19,5 +19,5 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
     protected override void OnModelCreating(ModelBuilder modelBuilder) =>
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
-    public Task<int> SaveChangesAsync(CancellationToken ct) => base.SaveChangesAsync(ct);
+    public override Task<int> SaveChangesAsync(CancellationToken ct) => base.SaveChangesAsync(ct);
 }
