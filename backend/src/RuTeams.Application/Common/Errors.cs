@@ -26,6 +26,7 @@ public static class Errors
     public static Error TeamMemberNotFound() => new("TeamMemberNotFound", "Team member not found.", ErrorType.NotFound);
     public static Error InvalidStatusTransition() => new("InvalidStatusTransition", "The submission cannot change to this status.", ErrorType.Conflict);
     public static Error InviteCodeInvalid() => new("InviteCodeInvalid", "The invite code is invalid.", ErrorType.NotFound);
+    public static Error InviteCodeGenerationFailed() => new("InviteCodeGenerationFailed", "Could not generate a unique invite code.", ErrorType.Conflict);
     public static Error ChannelNameTaken() => new("ChannelNameTaken", "A channel with this name already exists in the team.", ErrorType.Conflict);
     public static Error FileTooLarge() => new("FileTooLarge", "File exceeds the 10 MB limit.", ErrorType.Validation);
     public static Error FileTypeNotAllowed() => new("FileTypeNotAllowed", "This file type is not allowed.", ErrorType.Validation);
