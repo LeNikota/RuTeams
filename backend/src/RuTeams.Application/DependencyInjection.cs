@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using RuTeams.Application.Security;
 using RuTeams.Application.Services.Auth;
+using RuTeams.Application.Services.Channels;
 using RuTeams.Application.Services.Teams;
 using RuTeams.Application.Services.Users;
 
@@ -15,6 +16,7 @@ public static class DependencyInjection
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddScoped<ITeamService, TeamService>();
+        services.AddScoped<IChannelService, ChannelService>();
         services.AddValidatorsFromAssemblyContaining<TeamAccessService>();
         return services;
     }
