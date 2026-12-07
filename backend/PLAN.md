@@ -516,7 +516,7 @@ Controllers translate `Result` to HTTP: `Ok(result.Value)` / `CreatedAtAction(..
 
 - [x] Step 1: Scaffold the solution, build configuration and Docker tooling
 - [x] Step 2: Domain model
-- [ ] Step 3: Application core — Result, paging, abstractions, access service, DI
+- [x] Step 3: Application core — Result, paging, abstractions, access service, DI
 - [ ] Step 4: Application contracts (DTOs and requests)
 - [ ] Step 5: FluentValidation validators
 - [ ] Step 6: EF Core persistence and the initial migration
