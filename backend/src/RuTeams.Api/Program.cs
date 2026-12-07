@@ -34,6 +34,7 @@ builder.Services
     {
         var settings = jwt.Value;
         options.RequireHttpsMetadata = false;
+        options.MapInboundClaims = false;
         options.TokenValidationParameters = new TokenValidationParameters
         {
             ValidateIssuer = true,

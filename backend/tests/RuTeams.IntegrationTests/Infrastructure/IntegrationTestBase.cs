@@ -1,5 +1,4 @@
 using System.Net.Http.Headers;
-using System.Net.Http.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using RuTeams.Application.Contracts.Auth;
@@ -18,19 +17,7 @@ public abstract class IntegrationTestBase(ApiFactory factory) : IClassFixture<Ap
 
     protected HttpClient Client { get; } = factory.CreateClient();
 
-    protected async Task<AuthResponse> RegisterAsync(string? email = null)
-    {
-        await ResetAsync();
-
-        var response = await Client.PostAsJsonAsync("/api/auth/register", new RegisterRequest(
-            email ?? $"user-{Guid.NewGuid():N}@example.com",
-            "User",
-            "Password1"));
-
-        response.EnsureSuccessStatusCode();
-        var auth = await response.Content.ReadFromJsonAsync<AuthResponse>();
-        return auth!;
-    }
+    protected Task<AuthResponse> RegisterAsync(string? email = null) => TestData.RegisterAsync(Client, email);
 
     protected void AuthenticateAs(AuthResponse auth) =>
         Client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.Token);

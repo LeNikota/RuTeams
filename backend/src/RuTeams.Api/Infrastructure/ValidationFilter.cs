@@ -4,7 +4,8 @@ using Microsoft.AspNetCore.Mvc.Filters;
 
 namespace RuTeams.Api.Infrastructure;
 
-public sealed class ValidationFilter<TRequest> : IAsyncActionFilter
+[AttributeUsage(AttributeTargets.Method)]
+public sealed class ValidationFilter<TRequest> : Attribute, IAsyncActionFilter
 {
     public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
