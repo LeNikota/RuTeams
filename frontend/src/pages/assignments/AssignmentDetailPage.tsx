@@ -16,6 +16,9 @@ import { Button } from '@/components/ui/Button'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { ErrorState } from '@/components/ui/ErrorState'
 import { LoadingState } from '@/components/ui/LoadingState'
+import { GradeDialog } from '@/components/submissions/GradeDialog'
+import { ReturnDialog } from '@/components/submissions/ReturnDialog'
+import { SubmissionsTable } from '@/components/submissions/SubmissionsTable'
 import { useAssignmentQuery, useDeleteAssignment, useUpdateAssignment } from '@/hooks/useAssignments'
 import {
   useAssignmentCommentsQuery,
@@ -24,15 +27,32 @@ import {
   useUpdateComment,
 } from '@/hooks/useComments'
 import { useDownloadFile, useUploadFile } from '@/hooks/useFiles'
-import { useMySubmissionQuery, useSubmitWork, useWithdrawSubmission } from '@/hooks/useSubmissions'
+import {
+  SUBMISSIONS_PAGE_SIZE,
+  useGradeSubmission,
+  useMySubmissionQuery,
+  useReturnSubmission,
+  useSubmitWork,
+  useSubmissionsQuery,
+  useWithdrawSubmission,
+} from '@/hooks/useSubmissions'
 import { errorMessage } from '@/domain/errors'
 import { formatDateTime } from '@/domain/format'
 import { ru } from '@/domain/labels'
-import { canEditComment, canManageAssignments } from '@/domain/permissions'
+import {
+  canEditComment,
+  canManageAssignments,
+  canReviewSubmissions,
+  isAdmin as isAdminUser,
+} from '@/domain/permissions'
 import { useTeamOutlet } from '@/pages/teams/TeamLayout'
 import type { AssignmentEditorValues } from '@/components/assignments/AssignmentEditorDialog'
 import type { SubmitWorkValues } from '@/components/submissions/SubmitWorkDialog'
+import type { GradeValues } from '@/components/submissions/GradeDialog'
+import type { ReturnValues } from '@/components/submissions/ReturnDialog'
+import type { SubmissionStatus } from '@/types/api'
 import type { FileDto } from '@/types/file'
+import type { SubmissionDto } from '@/types/submission'
 
 export function AssignmentDetailPage() {
   const { teamId = '', channelId = '', assignmentId = '' } = useParams()
@@ -57,6 +77,19 @@ export function AssignmentDetailPage() {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false)
   const [isSubmitOpen, setIsSubmitOpen] = useState(false)
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null)
+  const [submissionsPage, setSubmissionsPage] = useState(1)
+  const [submissionsStatus, setSubmissionsStatus] = useState<SubmissionStatus | undefined>(undefined)
+  const [gradeTarget, setGradeTarget] = useState<SubmissionDto | null>(null)
+  const [returnTarget, setReturnTarget] = useState<SubmissionDto | null>(null)
+
+  const canReview = canReviewSubmissions(team, user)
+  const submissionsQuery = useSubmissionsQuery(
+    canReview ? assignmentId : '',
+    submissionsPage,
+    submissionsStatus,
+  )
+  const gradeSubmission = useGradeSubmission(assignmentId)
+  const returnSubmission = useReturnSubmission(assignmentId)
 
   const assignment = assignmentQuery.data
   const submission = submissionQuery.data
@@ -92,6 +125,33 @@ export function AssignmentDetailPage() {
     } catch (error) {
       push(errorMessage(error), 'error')
     }
+  }
+
+  async function handleGrade(values: GradeValues) {
+    if (!gradeTarget) return
+    try {
+      await gradeSubmission.mutateAsync({ studentId: gradeTarget.student.id, body: values })
+      push(ru.submissions.graded, 'success')
+      setGradeTarget(null)
+    } catch (error) {
+      push(errorMessage(error), 'error')
+    }
+  }
+
+  async function handleReturn(values: ReturnValues) {
+    if (!returnTarget) return
+    try {
+      await returnSubmission.mutateAsync({ studentId: returnTarget.student.id, body: values })
+      push(ru.submissions.returned, 'success')
+      setReturnTarget(null)
+    } catch (error) {
+      push(errorMessage(error), 'error')
+    }
+  }
+
+  function handleFilterChange(nextStatus: SubmissionStatus | undefined) {
+    setSubmissionsStatus(nextStatus)
+    setSubmissionsPage(1)
   }
 
   async function handleCreateComment(values: { content: string; fileIds: string[] }) {
@@ -229,6 +289,34 @@ export function AssignmentDetailPage() {
         />
       ) : null}
 
+      {canReview ? (
+        <div>
+          {submissionsQuery.isLoading ? (
+            <LoadingState label={ru.common.loading} />
+          ) : submissionsQuery.isError ? (
+            <ErrorState
+              message={ru.misc.pageError}
+              onRetry={() => void submissionsQuery.refetch()}
+            />
+          ) : (
+            <SubmissionsTable
+              submissions={submissionsQuery.data?.items ?? []}
+              status={submissionsStatus}
+              onStatusChange={handleFilterChange}
+              page={submissionsQuery.data?.page ?? submissionsPage}
+              pageSize={submissionsQuery.data?.pageSize ?? SUBMISSIONS_PAGE_SIZE}
+              totalCount={submissionsQuery.data?.totalCount ?? 0}
+              onPageChange={setSubmissionsPage}
+              canGrade={canReview}
+              currentUserId={user?.id ?? null}
+              isAdmin={isAdminUser(user)}
+              onGrade={setGradeTarget}
+              onReturn={setReturnTarget}
+            />
+          )}
+        </div>
+      ) : null}
+
       <section className="rounded-2xl border border-line bg-surface p-6">
         <h2 className="text-lg font-medium text-ink-900">{ru.assignments.discussion}</h2>
 
@@ -286,6 +374,20 @@ export function AssignmentDetailPage() {
         onUpload={(file) => uploadFile.mutateAsync(file)}
         onSubmit={handleSubmitWork}
         onClose={() => setIsSubmitOpen(false)}
+      />
+
+      <GradeDialog
+        open={gradeTarget !== null}
+        studentName={gradeTarget?.student.displayName ?? ''}
+        onSubmit={handleGrade}
+        onClose={() => setGradeTarget(null)}
+      />
+
+      <ReturnDialog
+        open={returnTarget !== null}
+        studentName={returnTarget?.student.displayName ?? ''}
+        onSubmit={handleReturn}
+        onClose={() => setReturnTarget(null)}
       />
 
       <ConfirmDialog
