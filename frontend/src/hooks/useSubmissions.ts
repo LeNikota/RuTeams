@@ -1,7 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { submissionsApi } from '@/api/endpoints/submissions'
 import { queryKeys } from '@/api/queryKeys'
-import type { SubmitAssignmentRequest } from '@/types/submission'
+import type { SubmissionStatus } from '@/types/api'
+import type {
+  GradeSubmissionRequest,
+  ReturnForRevisionRequest,
+  SubmitAssignmentRequest,
+} from '@/types/submission'
+
+export const SUBMISSIONS_PAGE_SIZE = 20
 
 function useInvalidateSubmission(assignmentId: string) {
   const queryClient = useQueryClient()
@@ -35,6 +42,39 @@ export function useWithdrawSubmission(assignmentId: string) {
 
   return useMutation({
     mutationFn: () => submissionsApi.withdraw(assignmentId),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSubmissionsQuery(
+  assignmentId: string,
+  page: number,
+  status?: SubmissionStatus,
+  pageSize: number = SUBMISSIONS_PAGE_SIZE,
+) {
+  return useQuery({
+    queryKey: queryKeys.submissions(assignmentId, page, status),
+    queryFn: () => submissionsApi.list(assignmentId, { page, pageSize, status }),
+    enabled: Boolean(assignmentId),
+  })
+}
+
+export function useGradeSubmission(assignmentId: string) {
+  const invalidate = useInvalidateSubmission(assignmentId)
+
+  return useMutation({
+    mutationFn: ({ studentId, body }: { studentId: string; body: GradeSubmissionRequest }) =>
+      submissionsApi.grade(assignmentId, studentId, body),
+    onSuccess: invalidate,
+  })
+}
+
+export function useReturnSubmission(assignmentId: string) {
+  const invalidate = useInvalidateSubmission(assignmentId)
+
+  return useMutation({
+    mutationFn: ({ studentId, body }: { studentId: string; body: ReturnForRevisionRequest }) =>
+      submissionsApi.returnForRevision(assignmentId, studentId, body),
     onSuccess: invalidate,
   })
 }

@@ -179,7 +179,7 @@ frontend/
 - [x] Step 7: Team workspace — layout, channels, overview, settings and members
 - [x] Step 8: Posts — feed, editor, post detail and post comments
 - [x] Step 9: Assignments — list, editor, detail, discussion and student submission
-- [ ] Step 10: Instructor review — submissions table, grading and return
+- [x] Step 10: Instructor review — submissions table, grading and return
 - [ ] Step 11: Final sweep, README and full build verification
 
 ---
