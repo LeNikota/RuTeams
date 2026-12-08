@@ -7,6 +7,9 @@ import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { NotFoundPage } from '@/pages/misc/NotFoundPage'
 import { MyFilesPage } from '@/pages/files/MyFilesPage'
 import { TeamsPage } from '@/pages/teams/TeamsPage'
+import { TeamLayout } from '@/pages/teams/TeamLayout'
+import { TeamOverviewPage } from '@/pages/teams/TeamOverviewPage'
+import { TeamSettingsPage } from '@/pages/teams/TeamSettingsPage'
 import { ru } from '@/domain/labels'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -29,7 +32,18 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <Navigate to="/teams" replace /> },
       { path: 'teams', element: <TeamsPage /> },
-      { path: 'teams/:teamId', element: <PlaceholderPage title={ru.teams.title} /> },
+      {
+        path: 'teams/:teamId',
+        element: <TeamLayout />,
+        children: [
+          { index: true, element: <TeamOverviewPage /> },
+          { path: 'settings', element: <TeamSettingsPage /> },
+          {
+            path: 'channels/:channelId',
+            element: <ComingSoonPage title={ru.channels.title} message={ru.channels.pageComingSoon} />,
+          },
+        ],
+      },
       { path: 'assignments', element: <ComingSoonPage title={ru.nav.assignments} /> },
       { path: 'files', element: <MyFilesPage /> },
       {
