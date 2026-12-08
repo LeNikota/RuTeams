@@ -36,6 +36,10 @@ export function statusTone(status: SubmissionStatus): StatusTone {
   }
 }
 
+export function paginationSummary(page: number, totalPages: number, totalCount: number): string {
+  return `Страница ${page} из ${totalPages} · ${totalCount} всего`
+}
+
 export function pluralizeMembers(count: number): string {
   const mod10 = count % 10
   const mod100 = count % 100
@@ -52,6 +56,7 @@ export const ru = {
     files: 'Мои файлы',
     users: 'Пользователи',
     soon: 'скоро',
+    ariaLabel: 'Основная навигация',
   },
   common: {
     save: 'Сохранить',
@@ -64,6 +69,7 @@ export const ru = {
     copy: 'Скопировать',
     copied: 'Скопировано.',
     retry: 'Повторить',
+    confirm: 'Подтвердить',
     loading: 'Загрузка…',
     download: 'Скачать',
     back: 'Назад',
