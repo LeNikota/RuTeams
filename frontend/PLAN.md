@@ -176,7 +176,7 @@ frontend/
 - [x] Step 4: App shell, sidebar, navigation and placeholder routes
 - [x] Step 5: Files — upload, download, attachments and «Мои файлы»
 - [x] Step 6: Teams list and create/join dialog
-- [ ] Step 7: Team workspace — layout, channels, overview, settings and members
+- [x] Step 7: Team workspace — layout, channels, overview, settings and members
 - [ ] Step 8: Posts — feed, editor, post detail and post comments
 - [ ] Step 9: Assignments — list, editor, detail, discussion and student submission
 - [ ] Step 10: Instructor review — submissions table, grading and return
