@@ -180,7 +180,7 @@ frontend/
 - [x] Step 8: Posts — feed, editor, post detail and post comments
 - [x] Step 9: Assignments — list, editor, detail, discussion and student submission
 - [x] Step 10: Instructor review — submissions table, grading and return
-- [ ] Step 11: Final sweep, README and full build verification
+- [x] Step 11: Final sweep, README and full build verification
 
 ---
 

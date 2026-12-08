@@ -85,7 +85,6 @@ export const ru = {
     search: 'Поиск',
     actions: 'Действия',
     all: 'Все',
-    edited: 'изменено',
     attachments: 'Вложения',
     shownOf: (shown: number, total: number) => `Показано ${shown} из ${total}`,
   },
@@ -148,7 +147,6 @@ export const ru = {
     memberAdded: 'Участник добавлен.',
     memberRemoved: 'Участник удалён из команды.',
     ownershipTransferred: 'Владение командой передано.',
-    openChannel: 'Открыть канал',
     overviewTitle: 'Обзор команды',
     overviewSubtitle: 'Каналы команды и приглашение участников.',
     deleted: 'Команда удалена.',
@@ -171,7 +169,6 @@ export const ru = {
     empty: 'В команде пока нет каналов.',
     postsTab: 'Публикации',
     assignmentsTab: 'Задания',
-    pageComingSoon: 'Содержимое канала появится позже.',
   },
   posts: {
     new: 'Новая публикация',
@@ -299,7 +296,6 @@ export const ru = {
     empty: 'Пользователи не найдены.',
   },
   misc: {
-    comingSoon: 'Раздел в разработке',
     assignmentsComingSoon: 'Раздел «Задания» появится позже. Пока задания доступны внутри каналов.',
     notFoundTitle: 'Страница не найдена',
     notFoundAction: 'К командам',
