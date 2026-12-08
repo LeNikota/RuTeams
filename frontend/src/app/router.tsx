@@ -12,6 +12,7 @@ import { TeamOverviewPage } from '@/pages/teams/TeamOverviewPage'
 import { TeamSettingsPage } from '@/pages/teams/TeamSettingsPage'
 import { ChannelPage } from '@/pages/channels/ChannelPage'
 import { PostDetailPage } from '@/pages/posts/PostDetailPage'
+import { AssignmentDetailPage } from '@/pages/assignments/AssignmentDetailPage'
 import { ru } from '@/domain/labels'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -47,6 +48,10 @@ export const router = createBrowserRouter([
           {
             path: 'channels/:channelId/posts/:postId',
             element: <PostDetailPage />,
+          },
+          {
+            path: 'channels/:channelId/assignments/:assignmentId',
+            element: <AssignmentDetailPage />,
           },
         ],
       },
