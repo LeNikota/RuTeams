@@ -1,3 +1,4 @@
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
@@ -9,8 +10,11 @@ COPY src/RuTeams.Api/RuTeams.Api.csproj src/RuTeams.Api/
 COPY tests/RuTeams.UnitTests/RuTeams.UnitTests.csproj tests/RuTeams.UnitTests/
 COPY tests/RuTeams.IntegrationTests/RuTeams.IntegrationTests.csproj tests/RuTeams.IntegrationTests/
 
-COPY .nuget /root/.nuget/packages
-RUN dotnet restore src/RuTeams.Api/RuTeams.Api.csproj --source /root/.nuget/packages --no-cache
+# # Docker cannot reach https://api.nuget.org/v3/index.json directly
+# # So dotnet restore from host machine into .nutget
+# COPY .nuget /root/.nuget/packages
+# RUN dotnet restore src/RuTeams.Api/RuTeams.Api.csproj --source /root/.nuget/packages --no-cache
+RUN dotnet restore src/RuTeams.Api/RuTeams.Api.csproj -p:Configuration=Release
 
 COPY . .
 RUN dotnet publish src/RuTeams.Api/RuTeams.Api.csproj -c Release -o /app/publish --no-restore
@@ -31,4 +35,3 @@ ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
 ENTRYPOINT ["dotnet", "RuTeams.Api.dll"]
-

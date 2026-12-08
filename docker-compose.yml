@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17-alpine
+    container_name: RuTeams-db
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-ruteams}
       POSTGRES_USER: ${POSTGRES_USER:-ruteams}
@@ -8,23 +9,24 @@ services:
     ports:
       - "5432:5432"
     volumes:
-      - postgres-data:/var/lib/postgresql/data
+      - pgdata:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ruteams} -d ${POSTGRES_DB:-ruteams}"]
       interval: 5s
       retries: 10
 
   api:
+    container_name: RuTeams-api
     build:
-      context: .
+      context: ./backend
       dockerfile: Dockerfile
     depends_on:
       db:
         condition: service_healthy
     environment:
-      ASPNETCORE_ENVIRONMENT: Docker
+      ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-ruteams};Username=${POSTGRES_USER:-ruteams};Password=${POSTGRES_PASSWORD:-ruteams}"
-      Jwt__Secret: ${JWT_SECRET:?JWT_SECRET is required}
+      Jwt__Secret: ${JWT_SECRET:-dev-secret-change-me-at-least-32-chars-long}
       Jwt__Issuer: RuTeams
       Jwt__Audience: RuTeams
       FileStorage__RootPath: /var/lib/ruteams/uploads
@@ -33,10 +35,26 @@ services:
       Seed__AdminPassword: ${SEED_ADMIN_PASSWORD:-}
       Seed__AdminDisplayName: ${SEED_ADMIN_DISPLAY_NAME:-Administrator}
     ports:
-      - "8080:8080"
+      - "5080:8080"
     volumes:
       - uploads-data:/var/lib/ruteams/uploads
 
+  frontend:
+    container_name: RuTeams-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - api
+    environment:
+      API_PROXY_TARGET: http://api:8080
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend:/app
+      - frontend-node-modules:/app/node_modules
+
 volumes:
-  postgres-data:
+  pgdata:
   uploads-data:
+  frontend-node-modules:
