@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useToast } from '@/components/feedback/ToastProvider'
+import { AssignmentCard } from '@/components/assignments/AssignmentCard'
+import { AssignmentEditorDialog } from '@/components/assignments/AssignmentEditorDialog'
 import { ChannelFormDialog } from '@/components/channels/ChannelFormDialog'
 import { PostCard } from '@/components/posts/PostCard'
 import { PostEditorDialog } from '@/components/posts/PostEditorDialog'
@@ -13,13 +15,21 @@ import { IconButton } from '@/components/ui/IconButton'
 import { LoadingState } from '@/components/ui/LoadingState'
 import { Pagination } from '@/components/ui/Pagination'
 import { Tabs } from '@/components/ui/Tabs'
+import {
+  useAssignmentsQuery,
+  useCreateAssignment,
+  useDeleteAssignment,
+  useUpdateAssignment,
+} from '@/hooks/useAssignments'
 import { useChannelQuery, useDeleteChannel, useUpdateChannel } from '@/hooks/useChannels'
 import { useDownloadFile, useUploadFile } from '@/hooks/useFiles'
 import { useCreatePost, useDeletePost, usePostsQuery, useUpdatePost } from '@/hooks/usePosts'
 import { errorMessage } from '@/domain/errors'
 import { ru } from '@/domain/labels'
-import { canEditPost, canManageChannels } from '@/domain/permissions'
+import { canEditPost, canManageAssignments, canManageChannels } from '@/domain/permissions'
 import { useTeamOutlet } from '@/pages/teams/TeamLayout'
+import type { AssignmentDto } from '@/types/assignment'
+import type { AssignmentEditorValues } from '@/components/assignments/AssignmentEditorDialog'
 import type { PostDto } from '@/types/post'
 
 const PAGE_SIZE = 20
@@ -37,46 +47,72 @@ export function ChannelPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   const tab = searchParams.get('tab') === 'assignments' ? 'assignments' : 'posts'
-  const [page, setPage] = useState(1)
+  const [postsPage, setPostsPage] = useState(1)
+  const [assignmentsPage, setAssignmentsPage] = useState(1)
 
   useEffect(() => {
-    setPage(1)
+    setPostsPage(1)
+    setAssignmentsPage(1)
   }, [channelId])
 
   const channelQuery = useChannelQuery(channelId)
-  const postsQuery = usePostsQuery(channelId, page, PAGE_SIZE)
+  const postsQuery = usePostsQuery(channelId, postsPage, PAGE_SIZE)
+  const assignmentsQuery = useAssignmentsQuery(channelId, assignmentsPage, PAGE_SIZE)
   const uploadFile = useUploadFile()
   const downloadFile = useDownloadFile()
   const createPost = useCreatePost(channelId)
   const updatePost = useUpdatePost(channelId)
   const deletePost = useDeletePost(channelId)
+  const createAssignment = useCreateAssignment(channelId)
+  const updateAssignment = useUpdateAssignment(channelId)
+  const deleteAssignment = useDeleteAssignment(channelId)
   const updateChannel = useUpdateChannel(teamId)
   const deleteChannel = useDeleteChannel(teamId)
 
   const [isEditorOpen, setIsEditorOpen] = useState(false)
   const [editingPost, setEditingPost] = useState<PostDto | null>(null)
   const [postToDelete, setPostToDelete] = useState<PostDto | null>(null)
+  const [isAssignmentEditorOpen, setIsAssignmentEditorOpen] = useState(false)
+  const [editingAssignment, setEditingAssignment] = useState<AssignmentDto | null>(null)
+  const [assignmentToDelete, setAssignmentToDelete] = useState<AssignmentDto | null>(null)
   const [isRenameOpen, setIsRenameOpen] = useState(false)
   const [isDeleteChannelOpen, setIsDeleteChannelOpen] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
 
   const channel = channelQuery.data
-  const canManage = canManageChannels(team, user)
+  const canManageChannel = canManageChannels(team, user)
+  const canManageAssignmentsNow = canManageAssignments(team, user)
   const posts = postsQuery.data?.items ?? []
-  const totalCount = postsQuery.data?.totalCount ?? 0
+  const postsTotal = postsQuery.data?.totalCount ?? 0
+  const assignments = assignmentsQuery.data?.items ?? []
+  const assignmentsTotal = assignmentsQuery.data?.totalCount ?? 0
 
   function changeTab(value: string) {
     setSearchParams(value === 'posts' ? {} : { tab: value })
   }
 
-  function openCreate() {
+  function openCreatePost() {
     setEditingPost(null)
     setIsEditorOpen(true)
   }
 
-  function openEdit(post: PostDto) {
+  function openEditPost(post: PostDto) {
     setEditingPost(post)
     setIsEditorOpen(true)
+  }
+
+  function openCreateAssignment() {
+    setEditingAssignment(null)
+    setIsAssignmentEditorOpen(true)
+  }
+
+  function openEditAssignment(assignment: AssignmentDto) {
+    setEditingAssignment(assignment)
+    setIsAssignmentEditorOpen(true)
+  }
+
+  function openAssignment(assignment: AssignmentDto) {
+    navigate(`/teams/${teamId}/channels/${channelId}/assignments/${assignment.id}`)
   }
 
   async function handleEditorSubmit(values: { title: string; content: string; fileIds: string[] }) {
@@ -95,6 +131,27 @@ export function ChannelPage() {
       await deletePost.mutateAsync(postToDelete.id)
       push(ru.posts.deleted, 'success')
       setPostToDelete(null)
+    } catch (error) {
+      push(errorMessage(error), 'error')
+    }
+  }
+
+  async function handleAssignmentSubmit(values: AssignmentEditorValues) {
+    if (editingAssignment) {
+      await updateAssignment.mutateAsync({ assignmentId: editingAssignment.id, body: values })
+      push(ru.assignments.updated, 'success')
+      return
+    }
+    await createAssignment.mutateAsync(values)
+    push(ru.assignments.created, 'success')
+  }
+
+  async function handleDeleteAssignment() {
+    if (!assignmentToDelete) return
+    try {
+      await deleteAssignment.mutateAsync(assignmentToDelete.id)
+      push(ru.assignments.deleted, 'success')
+      setAssignmentToDelete(null)
     } catch (error) {
       push(errorMessage(error), 'error')
     }
@@ -127,12 +184,7 @@ export function ChannelPage() {
   }
 
   if (channelQuery.isError || !channel) {
-    return (
-      <ErrorState
-        message={ru.misc.pageError}
-        onRetry={() => void channelQuery.refetch()}
-      />
-    )
+    return <ErrorState message={ru.misc.pageError} onRetry={() => void channelQuery.refetch()} />
   }
 
   return (
@@ -145,12 +197,17 @@ export function ChannelPage() {
 
         <div className="flex items-center gap-2">
           {tab === 'posts' ? (
-            <Button onClick={openCreate}>
+            <Button onClick={openCreatePost}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               {ru.posts.new}
             </Button>
+          ) : canManageAssignmentsNow ? (
+            <Button onClick={openCreateAssignment}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {ru.assignments.new}
+            </Button>
           ) : null}
-          {canManage ? (
+          {canManageChannel ? (
             <div className="relative">
               <IconButton
                 label={ru.channels.manage}
@@ -209,7 +266,7 @@ export function ChannelPage() {
             <EmptyState
               title={ru.posts.empty}
               action={
-                <Button onClick={openCreate}>
+                <Button onClick={openCreatePost}>
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   {ru.posts.new}
                 </Button>
@@ -225,7 +282,7 @@ export function ChannelPage() {
                   onOpen={(selected) =>
                     navigate(`/teams/${teamId}/channels/${channelId}/posts/${selected.id}`)
                   }
-                  onEdit={openEdit}
+                  onEdit={openEditPost}
                   onDelete={(selected) => setPostToDelete(selected)}
                   onDownload={handleDownload}
                   isDownloading={downloadFile.isPending}
@@ -234,14 +291,59 @@ export function ChannelPage() {
             </div>
           )}
 
-          {totalCount > 0 ? (
-            <Pagination page={page} pageSize={PAGE_SIZE} totalCount={totalCount} onChange={setPage} />
+          {postsTotal > 0 ? (
+            <Pagination
+              page={postsPage}
+              pageSize={PAGE_SIZE}
+              totalCount={postsTotal}
+              onChange={setPostsPage}
+            />
           ) : null}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-line bg-canvas/60 px-6 py-12 text-center">
-          <h3 className="text-lg font-medium text-ink-900">{ru.channels.assignmentsTab}</h3>
-          <p className="mt-1 text-sm text-ink-600">{ru.channels.pageComingSoon}</p>
+        <div className="space-y-4">
+          {assignmentsQuery.isLoading ? (
+            <LoadingState label={ru.common.loading} />
+          ) : assignmentsQuery.isError ? (
+            <ErrorState
+              message={ru.misc.pageError}
+              onRetry={() => void assignmentsQuery.refetch()}
+            />
+          ) : assignments.length === 0 ? (
+            <EmptyState
+              title={ru.assignments.empty}
+              action={
+                canManageAssignmentsNow ? (
+                  <Button onClick={openCreateAssignment}>
+                    <Plus className="h-4 w-4" aria-hidden="true" />
+                    {ru.assignments.new}
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : (
+            <div className="space-y-4">
+              {assignments.map((assignment) => (
+                <AssignmentCard
+                  key={assignment.id}
+                  assignment={assignment}
+                  canManage={canManageAssignmentsNow}
+                  onOpen={openAssignment}
+                  onEdit={openEditAssignment}
+                  onDelete={(selected) => setAssignmentToDelete(selected)}
+                />
+              ))}
+            </div>
+          )}
+
+          {assignmentsTotal > 0 ? (
+            <Pagination
+              page={assignmentsPage}
+              pageSize={PAGE_SIZE}
+              totalCount={assignmentsTotal}
+              onChange={setAssignmentsPage}
+            />
+          ) : null}
         </div>
       )}
 
@@ -254,6 +356,15 @@ export function ChannelPage() {
         onClose={() => setIsEditorOpen(false)}
       />
 
+      <AssignmentEditorDialog
+        open={isAssignmentEditorOpen}
+        mode={editingAssignment ? 'edit' : 'create'}
+        initial={editingAssignment ?? undefined}
+        onUpload={(file) => uploadFile.mutateAsync(file)}
+        onSubmit={handleAssignmentSubmit}
+        onClose={() => setIsAssignmentEditorOpen(false)}
+      />
+
       <ConfirmDialog
         open={postToDelete !== null}
         title={ru.posts.delete}
@@ -262,6 +373,16 @@ export function ChannelPage() {
         isConfirming={deletePost.isPending}
         onConfirm={() => void handleDeletePost()}
         onClose={() => setPostToDelete(null)}
+      />
+
+      <ConfirmDialog
+        open={assignmentToDelete !== null}
+        title={ru.assignments.delete}
+        description={ru.assignments.deleteConfirm}
+        confirmLabel={ru.common.delete}
+        isConfirming={deleteAssignment.isPending}
+        onConfirm={() => void handleDeleteAssignment()}
+        onClose={() => setAssignmentToDelete(null)}
       />
 
       <ChannelFormDialog
