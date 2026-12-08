@@ -1,0 +1,228 @@
+import type { SubmissionStatus, TeamRole, UserRole } from '@/types/api'
+
+export function roleLabel(role: UserRole): string {
+  return role === 'Admin' ? 'Администратор' : 'Студент'
+}
+
+export function teamRoleLabel(role: TeamRole): string {
+  return role === 'Owner' ? 'Владелец' : 'Участник'
+}
+
+export function submissionStatusLabel(status: SubmissionStatus): string {
+  switch (status) {
+    case 'NotStarted':
+      return 'Не сдано'
+    case 'OnReview':
+      return 'На проверке'
+    case 'NeedsRevision':
+      return 'На доработке'
+    case 'Completed':
+      return 'Выполнено'
+  }
+}
+
+export type StatusTone = 'neutral' | 'info' | 'warning' | 'success'
+
+export function statusTone(status: SubmissionStatus): StatusTone {
+  switch (status) {
+    case 'NotStarted':
+      return 'neutral'
+    case 'OnReview':
+      return 'info'
+    case 'NeedsRevision':
+      return 'warning'
+    case 'Completed':
+      return 'success'
+  }
+}
+
+export function pluralizeMembers(count: number): string {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} участник`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} участника`
+  return `${count} участников`
+}
+
+export const ru = {
+  brand: 'RuTeams',
+  nav: {
+    teams: 'Команды',
+    assignments: 'Задания',
+    files: 'Мои файлы',
+    users: 'Пользователи',
+    soon: 'скоро',
+  },
+  common: {
+    save: 'Сохранить',
+    cancel: 'Отмена',
+    delete: 'Удалить',
+    edit: 'Изменить',
+    create: 'Создать',
+    add: 'Добавить',
+    close: 'Закрыть',
+    copy: 'Скопировать',
+    copied: 'Скопировано.',
+    retry: 'Повторить',
+    loading: 'Загрузка…',
+    download: 'Скачать',
+    back: 'Назад',
+    next: 'Вперёд',
+    search: 'Поиск',
+    actions: 'Действия',
+    all: 'Все',
+  },
+  auth: {
+    brand: 'RuTeams',
+    loginTitle: 'Вход',
+    registerTitle: 'Регистрация',
+    email: 'Email',
+    password: 'Пароль',
+    displayName: 'Имя',
+    passwordConfirmation: 'Подтверждение пароля',
+    login: 'Войти',
+    register: 'Зарегистрироваться',
+    toRegister: 'Регистрация',
+    toLogin: 'Войти',
+    logout: 'Выйти',
+    invalidCredentials: 'Неверный email или пароль.',
+    serverUnavailable: 'Сервер недоступен.',
+    insufficientRights: 'Недостаточно прав',
+  },
+  teams: {
+    title: 'Команды',
+    accessButton: 'Присоединиться или создать команду',
+    createTab: 'Создать команду',
+    joinTab: 'Присоединиться по коду',
+    name: 'Название',
+    inviteCode: 'Код приглашения',
+    inviteCodePlaceholder: 'Например, ABCD2345',
+    create: 'Создать',
+    join: 'Присоединиться',
+    empty: 'Пока нет команд. Создайте первую или присоединитесь по коду.',
+    allTeams: 'Все команды',
+    settings: 'Настройки команды',
+    rename: 'Переименовать команду',
+    regenerateCode: 'Обновить код',
+    regenerateCodeConfirm: 'Старый код перестанет действовать. Продолжить?',
+    deleteConfirm: 'Команда и все её содержимое будут удалены безвозвратно. Продолжить?',
+    members: 'Участники',
+    membersTitle: 'Участники команды',
+    addById: 'Добавить по ID',
+    addByIdHint: 'Обычно участники присоединяются по коду приглашения',
+    userId: 'Идентификатор пользователя',
+    remove: 'Удалить',
+    removeConfirm: 'Удалить участника из команды?',
+    transferOwnership: 'Передать владение',
+    transferOwnershipConfirm: 'Вы передадите права владельца и станете участником.',
+    newOwner: 'Новый владелец',
+    copyCode: 'Скопировать',
+    noChannels: 'В команде пока нет каналов.',
+    joinedAt: 'Дата вступления',
+  },
+  channels: {
+    title: 'Каналы',
+    create: '+ Канал',
+    rename: 'Переименовать',
+    delete: 'Удалить',
+    deleteConfirm: 'Канал и все его публикации, задания и комментарии будут удалены. Продолжить?',
+    name: 'Название канала',
+    empty: 'В команде пока нет каналов.',
+    postsTab: 'Публикации',
+    assignmentsTab: 'Задания',
+  },
+  posts: {
+    new: 'Новая публикация',
+    edit: 'Редактировать публикацию',
+    delete: 'Удалить публикацию',
+    deleteConfirm: 'Публикация и её комментарии будут удалены. Продолжить?',
+    title: 'Заголовок',
+    content: 'Текст',
+    empty: 'Публикаций пока нет.',
+    comments: 'Комментарии',
+    commentsCount: 'комментариев',
+  },
+  comments: {
+    placeholder: 'Напишите комментарий',
+    send: 'Отправить',
+    edit: 'Редактировать',
+    delete: 'Удалить',
+    deleteConfirm: 'Комментарий будет удалён. Продолжить?',
+    loadMore: 'Показать ещё',
+    empty: 'Комментариев пока нет.',
+  },
+  assignments: {
+    new: 'Новое задание',
+    edit: 'Редактировать задание',
+    delete: 'Удалить задание',
+    deleteConfirm: 'Задание и все работы по нему будут удалены. Продолжить?',
+    title: 'Название',
+    description: 'Описание',
+    deadline: 'Срок сдачи',
+    noDeadline: 'Без срока',
+    empty: 'Заданий пока нет.',
+    submittedCount: 'сдали',
+    discussion: 'Обсуждение',
+  },
+  submissions: {
+    myWork: 'Моя работа',
+    submit: 'Сдать работу',
+    resubmit: 'Отправить повторно',
+    withdraw: 'Отозвать работу',
+    withdrawConfirm: 'Работа вернётся в предыдущий статус. Продолжить?',
+    submitTitle: 'Сдать работу',
+    comment: 'Комментарий',
+    late: 'Просрочено',
+    submittedAt: 'Отправлено',
+    grade: 'Оценка',
+    reviewComment: 'Комментарий проверяющего',
+    tableTitle: 'Работы',
+    student: 'Студент',
+    submitted: 'Отправлено',
+    gradeAction: 'Оценить',
+    returnAction: 'Вернуть на доработку',
+    filterAll: 'Все',
+    filterOnReview: 'На проверке',
+    filterNeedsRevision: 'На доработке',
+    filterCompleted: 'Выполнено',
+    empty: 'Работ пока нет.',
+    gradeDialogTitle: 'Оценка работы',
+    gradeField: 'Оценка',
+    returnDialogTitle: 'Возврат на доработку',
+    graded: 'Оценка выставлена.',
+    returned: 'Работа возвращена на доработку.',
+  },
+  files: {
+    title: 'Мои файлы',
+    upload: 'Загрузить файл',
+    empty: 'У вас пока нет файлов.',
+    name: 'Название',
+    size: 'Размер',
+    uploadedAt: 'Загружен',
+    attached: 'Прикреплён',
+    notAttached: 'Не прикреплён',
+    dropHint: 'Перетащите файл или нажмите для выбора',
+    uploaded: 'Файл загружен.',
+    removeAttachment: 'Убрать',
+    uploading: 'Загрузка…',
+  },
+  admin: {
+    title: 'Пользователи',
+    searchPlaceholder: 'Поиск по имени или email',
+    user: 'Пользователь',
+    role: 'Роль',
+    registeredAt: 'Дата регистрации',
+    ownRoleDisabled: 'Нельзя изменить свою роль.',
+    roleUpdated: 'Роль обновлена.',
+    empty: 'Пользователи не найдены.',
+  },
+  misc: {
+    comingSoon: 'Раздел в разработке',
+    assignmentsComingSoon: 'Раздел «Задания» появится позже. Пока задания доступны внутри каналов.',
+    notFoundTitle: 'Страница не найдена',
+    notFoundAction: 'К командам',
+    notFoundText: 'Возможно, страница была удалена или адрес указан неверно.',
+    pageError: 'Не удалось загрузить данные.',
+    notFoundRecord: 'Запись не найдена.',
+  },
+} as const
