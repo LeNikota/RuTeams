@@ -13,18 +13,8 @@ import { TeamSettingsPage } from '@/pages/teams/TeamSettingsPage'
 import { ChannelPage } from '@/pages/channels/ChannelPage'
 import { PostDetailPage } from '@/pages/posts/PostDetailPage'
 import { AssignmentDetailPage } from '@/pages/assignments/AssignmentDetailPage'
+import { AdminUsersPage } from '@/pages/admin/AdminUsersPage'
 import { ru } from '@/domain/labels'
-
-function PlaceholderPage({ title }: { title: string }) {
-  return (
-    <div>
-      <h1 className="text-3xl font-semibold text-ink-900">{title}</h1>
-      <div className="mt-6 rounded-2xl border border-dashed border-line bg-canvas/60 px-6 py-12 text-center">
-        <p className="text-sm text-ink-600">{ru.misc.comingSoon}</p>
-      </div>
-    </div>
-  )
-}
 
 export const router = createBrowserRouter([
   { path: '/login', element: <LoginPage /> },
@@ -61,7 +51,7 @@ export const router = createBrowserRouter([
         path: 'admin/users',
         element: (
           <RequireAdmin>
-            <PlaceholderPage title={ru.admin.title} />
+            <AdminUsersPage />
           </RequireAdmin>
         ),
       },
