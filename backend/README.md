@@ -87,16 +87,17 @@ Integration tests require a running Docker daemon (they start a `postgres:17-alp
 ## API overview
 
 | Area | Routes |
-|---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/me` |
-| Admin users | `GET /api/admin/users`, `PUT /api/admin/users/{userId}/role` |
-| Teams | `/api/teams`, `/api/teams/{teamId}`, `/api/teams/join`, `/api/teams/{teamId}/invite-code/regenerate` |
-| Members | `/api/teams/{teamId}/members`, `/api/teams/{teamId}/transfer-ownership` |
-| Channels | `/api/teams/{teamId}/channels`, `/api/channels/{channelId}` |
-| Posts | `/api/channels/{channelId}/posts`, `/api/posts/{postId}` |
-| Assignments | `/api/channels/{channelId}/assignments`, `/api/assignments/{assignmentId}` |
-| Submissions | `/api/assignments/{assignmentId}/submissions` (+ `/me`, `/{studentId}/grade`, `/{studentId}/return`) |
-| Comments | `/api/posts/{postId}/comments`, `/api/assignments/{assignmentId}/comments`, `/api/comments/{commentId}` |
-| Files | `POST /api/files`, `GET /api/files/{fileId}`, `GET /api/files/{fileId}/metadata`, `GET /api/files/mine` |
+| --- | --- |
+| Health | `GET /health` |
+| Auth | `POST /api/auth/register`,<br> `POST /api/auth/login`,<br> `GET /api/auth/me` |
+| Admin users | `GET /api/admin/users` (`?page&pageSize&search`),<br> `PUT /api/admin/users/{userId}/role` |
+| Teams | `GET/POST /api/teams` (`?page&pageSize`),<br> `GET/PUT/DELETE /api/teams/{teamId}`,<br> `POST /api/teams/join`,<br> `POST /api/teams/{teamId}/invite-code/regenerate` |
+| Members | `GET/POST /api/teams/{teamId}/members` (`?page&pageSize`),<br> `DELETE /api/teams/{teamId}/members/{userId}`,<br> `POST /api/teams/{teamId}/transfer-ownership` |
+| Channels | `GET/POST /api/teams/{teamId}/channels` (`?page&pageSize`),<br> `GET/PUT/DELETE /api/channels/{channelId}` |
+| Posts | `GET/POST /api/channels/{channelId}/posts` (`?page&pageSize`),<br> `GET/PUT/DELETE /api/posts/{postId}` |
+| Assignments | `GET/POST /api/channels/{channelId}/assignments` (`?page&pageSize`),<br> `GET/PUT/DELETE /api/assignments/{assignmentId}` |
+| Submissions | `GET/POST /api/assignments/{assignmentId}/submissions` (`?page&pageSize&status`),<br> `GET/DELETE /api/assignments/{assignmentId}/submissions/me`,<br> `POST /api/assignments/{assignmentId}/submissions/{studentId}/grade`,<br> `POST /api/assignments/{assignmentId}/submissions/{studentId}/return` |
+| Comments | `GET/POST /api/posts/{postId}/comments` (`?page&pageSize`),<br> `GET/POST /api/assignments/{assignmentId}/comments` (`?page&pageSize`),<br> `PUT/DELETE /api/comments/{commentId}` |
+| Files | `POST /api/files`,<br> `GET /api/files/{fileId}`,<br> `GET /api/files/{fileId}/metadata`,<br> `GET /api/files/mine` (`?page&pageSize`) |
 
 JSON is camelCase; errors are `{ "code", "message", "errors" }` with status `400/401/403/404/409/500`. List endpoints accept `?page&pageSize` and return `PagedResult<T>`.
