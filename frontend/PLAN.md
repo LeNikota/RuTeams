@@ -174,7 +174,7 @@ frontend/
 - [x] Step 2: Types, API core and domain helpers
 - [x] Step 3: Authentication — session, context, guards, login and registration
 - [x] Step 4: App shell, sidebar, navigation and placeholder routes
-- [ ] Step 5: Files — upload, download, attachments and «Мои файлы»
+- [x] Step 5: Files — upload, download, attachments and «Мои файлы»
 - [ ] Step 6: Teams list and create/join dialog
 - [ ] Step 7: Team workspace — layout, channels, overview, settings and members
 - [ ] Step 8: Posts — feed, editor, post detail and post comments

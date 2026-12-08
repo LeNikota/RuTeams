@@ -5,6 +5,7 @@ import { ComingSoonPage } from '@/pages/misc/ComingSoonPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { NotFoundPage } from '@/pages/misc/NotFoundPage'
+import { MyFilesPage } from '@/pages/files/MyFilesPage'
 import { ru } from '@/domain/labels'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -28,7 +29,7 @@ export const router = createBrowserRouter([
       { index: true, element: <Navigate to="/teams" replace /> },
       { path: 'teams', element: <PlaceholderPage title={ru.teams.title} /> },
       { path: 'assignments', element: <ComingSoonPage title={ru.nav.assignments} /> },
-      { path: 'files', element: <PlaceholderPage title={ru.files.title} /> },
+      { path: 'files', element: <MyFilesPage /> },
       {
         path: 'admin/users',
         element: (
