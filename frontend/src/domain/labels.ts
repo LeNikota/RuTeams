@@ -40,6 +40,14 @@ export function paginationSummary(page: number, totalPages: number, totalCount: 
   return `Страница ${page} из ${totalPages} · ${totalCount} всего`
 }
 
+export function pluralizeComments(count: number): string {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} комментарий`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} комментария`
+  return `${count} комментариев`
+}
+
 export function pluralizeMembers(count: number): string {
   const mod10 = count % 10
   const mod100 = count % 100
@@ -77,6 +85,9 @@ export const ru = {
     search: 'Поиск',
     actions: 'Действия',
     all: 'Все',
+    edited: 'изменено',
+    attachments: 'Вложения',
+    shownOf: (shown: number, total: number) => `Показано ${shown} из ${total}`,
   },
   auth: {
     brand: 'RuTeams',
@@ -172,6 +183,17 @@ export const ru = {
     empty: 'Публикаций пока нет.',
     comments: 'Комментарии',
     commentsCount: 'комментариев',
+    created: 'Публикация создана.',
+    updated: 'Публикация обновлена.',
+    deleted: 'Публикация удалена.',
+    newTitle: 'Новая публикация',
+    editTitle: 'Редактировать публикацию',
+    openTitle: 'Открыть публикацию',
+    backToChannel: 'К каналу',
+    titlePlaceholder: 'О чём публикация',
+    contentPlaceholder: 'Текст публикации',
+    author: 'Автор',
+    attachments: 'Вложения',
   },
   comments: {
     placeholder: 'Напишите комментарий',
@@ -181,6 +203,14 @@ export const ru = {
     deleteConfirm: 'Комментарий будет удалён. Продолжить?',
     loadMore: 'Показать ещё',
     empty: 'Комментариев пока нет.',
+    title: 'Комментарии',
+    content: 'Комментарий',
+    created: 'Комментарий добавлен.',
+    updated: 'Комментарий обновлён.',
+    deleted: 'Комментарий удалён.',
+    save: 'Сохранить',
+    cancel: 'Отмена',
+    editing: 'Редактирование комментария',
   },
   assignments: {
     new: 'Новое задание',

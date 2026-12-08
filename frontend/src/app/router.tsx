@@ -10,6 +10,8 @@ import { TeamsPage } from '@/pages/teams/TeamsPage'
 import { TeamLayout } from '@/pages/teams/TeamLayout'
 import { TeamOverviewPage } from '@/pages/teams/TeamOverviewPage'
 import { TeamSettingsPage } from '@/pages/teams/TeamSettingsPage'
+import { ChannelPage } from '@/pages/channels/ChannelPage'
+import { PostDetailPage } from '@/pages/posts/PostDetailPage'
 import { ru } from '@/domain/labels'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -40,7 +42,11 @@ export const router = createBrowserRouter([
           { path: 'settings', element: <TeamSettingsPage /> },
           {
             path: 'channels/:channelId',
-            element: <ComingSoonPage title={ru.channels.title} message={ru.channels.pageComingSoon} />,
+            element: <ChannelPage />,
+          },
+          {
+            path: 'channels/:channelId/posts/:postId',
+            element: <PostDetailPage />,
           },
         ],
       },
