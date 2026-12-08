@@ -6,6 +6,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { RegisterPage } from '@/pages/auth/RegisterPage'
 import { NotFoundPage } from '@/pages/misc/NotFoundPage'
 import { MyFilesPage } from '@/pages/files/MyFilesPage'
+import { TeamsPage } from '@/pages/teams/TeamsPage'
 import { ru } from '@/domain/labels'
 
 function PlaceholderPage({ title }: { title: string }) {
@@ -27,7 +28,8 @@ export const router = createBrowserRouter([
     element: <AppShellContainer />,
     children: [
       { index: true, element: <Navigate to="/teams" replace /> },
-      { path: 'teams', element: <PlaceholderPage title={ru.teams.title} /> },
+      { path: 'teams', element: <TeamsPage /> },
+      { path: 'teams/:teamId', element: <PlaceholderPage title={ru.teams.title} /> },
       { path: 'assignments', element: <ComingSoonPage title={ru.nav.assignments} /> },
       { path: 'files', element: <MyFilesPage /> },
       {
