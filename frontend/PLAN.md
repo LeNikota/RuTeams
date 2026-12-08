@@ -171,7 +171,7 @@ frontend/
 ## Step checklist
 
 - [x] Step 1: Scaffold the Vite app, tooling and design tokens
-- [ ] Step 2: Types, API core and domain helpers
+- [x] Step 2: Types, API core and domain helpers
 - [ ] Step 3: Authentication — session, context, guards, login and registration
 - [ ] Step 4: App shell, sidebar, navigation and placeholder routes
 - [ ] Step 5: Files — upload, download, attachments and «Мои файлы»
